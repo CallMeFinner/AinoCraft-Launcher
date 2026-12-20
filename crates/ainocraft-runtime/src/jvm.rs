@@ -168,9 +168,8 @@ pub fn run_argv(
 
     let mut c_argv = Vec::with_capacity(argv.len());
     for arg in argv {
-        c_argv.push(
-            CString::new(arg.as_str()).map_err(|_| format!("JVM arg contains NUL: {arg}"))?,
-        );
+        c_argv
+            .push(CString::new(arg.as_str()).map_err(|_| format!("JVM arg contains NUL: {arg}"))?);
     }
 
     let args = Box::into_raw(Box::new(LaunchArgs {

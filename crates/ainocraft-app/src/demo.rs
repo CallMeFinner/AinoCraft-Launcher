@@ -367,11 +367,7 @@ impl DemoState {
 
         let (running, device_code, status) = {
             let flow = self.auth_flow.lock().unwrap_or_else(|e| e.into_inner());
-            (
-                flow.running,
-                flow.device_code.clone(),
-                flow.status.clone(),
-            )
+            (flow.running, flow.device_code.clone(), flow.status.clone())
         };
 
         ui.horizontal_wrapped(|ui| {
@@ -384,7 +380,8 @@ impl DemoState {
         });
 
         ui.horizontal_wrapped(|ui| {
-            let can_start = !running && !self.msa_client_id.trim().is_empty() && files_dir.is_some();
+            let can_start =
+                !running && !self.msa_client_id.trim().is_empty() && files_dir.is_some();
             if ui
                 .add_enabled(can_start, egui::Button::new("Start Microsoft Sign-In"))
                 .clicked()
@@ -452,8 +449,8 @@ impl DemoState {
                     Ok(TokenPollResult::Authorized(token)) => {
                         if let Ok(mut f) = flow.lock() {
                             f.device_code = None;
-                            f.status =
-                                "Authorized! Checking Xbox Live & Minecraft ownership...".to_string();
+                            f.status = "Authorized! Checking Xbox Live & Minecraft ownership..."
+                                .to_string();
                         }
                         match complete_minecraft_login(&token.access_token, token.refresh_token) {
                             Ok(session) => {
@@ -467,8 +464,7 @@ impl DemoState {
                                 }
                                 if let Ok(mut f) = flow.lock() {
                                     f.running = false;
-                                    f.status =
-                                        format!("Signed in as {}.", session.player_name);
+                                    f.status = format!("Signed in as {}.", session.player_name);
                                     f.completed_session = Some(session);
                                 }
                             }

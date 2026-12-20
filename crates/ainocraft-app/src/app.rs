@@ -271,7 +271,10 @@ impl App {
                                         notes.push("LWJGL/GL4ES native bridge not yet bundled");
                                     }
                                     if !notes.is_empty() {
-                                        ui.label(format!("Remaining for play: {}", notes.join(" · ")));
+                                        ui.label(format!(
+                                            "Remaining for play: {}",
+                                            notes.join(" · ")
+                                        ));
                                     }
                                 }
                                 Role::Game => {
@@ -521,7 +524,15 @@ fn run_minecraft_launch(
 
     match ainocraft_runtime::run_argv(&install.java_home, &argv, files_dir, &mut report) {
         Ok(run) => {
-            for line in run.output.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev() {
+            for line in run
+                .output
+                .lines()
+                .rev()
+                .take(40)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+            {
                 report(format!("java> {line}"));
             }
             report(format!(

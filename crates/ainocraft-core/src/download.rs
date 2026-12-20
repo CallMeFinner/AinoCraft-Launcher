@@ -191,12 +191,7 @@ pub fn install_version(
         progress(
             completed,
             core_total.max(1),
-            format!(
-                "Core [{}/{}]: {}",
-                idx + 1,
-                core_items.len(),
-                item.label
-            ),
+            format!("Core [{}/{}]: {}", idx + 1, core_items.len(), item.label),
         );
         download_verified(item)?;
         completed = completed.saturating_add(item.size);
