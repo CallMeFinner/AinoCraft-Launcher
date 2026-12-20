@@ -88,11 +88,24 @@ extern "C" fn launch_trampoline(arg: *mut c_void) -> c_int {
 /// Native libraries to preload, in dependency order, relative to
 /// JAVA_HOME. Preloading by full path registers each SONAME so
 /// later DT_NEEDED lookups resolve inside the extracted runtime.
+///
+/// Order is load-bearing: Android's linker namespace does not
+/// search the extracted runtime directory for transitive
+/// dependencies (setting LD_LIBRARY_PATH in-process does not help
+/// the already-created namespace), so every library must already
+/// be loaded before a dependent that names it in DT_NEEDED.
+/// Verified with readelf -d on the pinned runtime archive:
+/// libverify needs libjvm; libjava needs libjvm + libverify;
+/// libnet/libzip/libmanagement need libjava; libnio needs
+/// libjava + libnet; libinstrument needs libtinyiconv + libjli.
+/// Device-confirmed 2026-12-20: libjava before libverify failed
+/// with `library "libverify.so" not found` on the OPPO A3x.
 const PRELOAD_LIBS: &[&str] = &[
     "lib/aarch64/jli/libjli.so",
     "lib/aarch64/server/libjvm.so",
-    "lib/aarch64/libjava.so",
     "lib/aarch64/libverify.so",
+    "lib/aarch64/libjava.so",
+    "lib/aarch64/libtinyiconv.so",
     "lib/aarch64/libnet.so",
     "lib/aarch64/libnio.so",
     "lib/aarch64/libzip.so",
@@ -203,4 +216,42 @@ fn preload_libraries(java_home: &Path, status: StatusFn) -> Result<JliLaunch, St
         std::mem::forget(library);
     }
     jli_launch.ok_or_else(|| "libjli.so was not loaded".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn position(name: &str) -> usize {
+        PRELOAD_LIBS
+            .iter()
+            .position(|path| path.ends_with(name))
+            .unwrap_or_else(|| panic!("{name} missing from PRELOAD_LIBS"))
+    }
+
+    /// DT_NEEDED chain from readelf -d on the pinned runtime:
+    /// each dependency must preload before its dependents, or
+    /// Android's namespace cannot resolve it (device FAIL
+    /// 2026-12-20: libjava before libverify).
+    #[test]
+    fn preload_order_respects_dt_needed() {
+        let edges = [
+            ("libjvm.so", "libverify.so"),
+            ("libjvm.so", "libjava.so"),
+            ("libverify.so", "libjava.so"),
+            ("libjava.so", "libnet.so"),
+            ("libjava.so", "libnio.so"),
+            ("libnet.so", "libnio.so"),
+            ("libjava.so", "libzip.so"),
+            ("libtinyiconv.so", "libinstrument.so"),
+            ("libjli.so", "libinstrument.so"),
+            ("libjava.so", "libmanagement.so"),
+        ];
+        for (dependency, dependent) in edges {
+            assert!(
+                position(dependency) < position(dependent),
+                "{dependency} must preload before {dependent}"
+            );
+        }
+    }
 }
