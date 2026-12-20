@@ -11,7 +11,7 @@
 //!   control overlay showing live emitted GLFW events and native bridge
 //!   library checks.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -67,7 +67,7 @@ pub(crate) struct AuthFlowState {
 /// Check which native bridge libraries required to render Minecraft
 /// exist in the version's natives directory.
 pub(crate) fn missing_native_libs(
-    files_dir: &PathBuf,
+    files_dir: &Path,
     version_id: &str,
     renderer: RendererBackend,
 ) -> Vec<&'static str> {
