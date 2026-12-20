@@ -79,3 +79,11 @@ tasks.register("compileHelloJar", Exec) {
 tasks.named("preBuild") {
     dependsOn "compileHelloJar"
 }
+
+// merge<Variant>Assets reads src/main/assets, which contains the
+// generated hello.jar. Gradle's implicit-dependency validation
+// fails the build unless that read declares its producer, and the
+// preBuild anchor alone does not create that edge.
+tasks.matching { it.name ==~ /merge.+Assets/ }.configureEach {
+    dependsOn "compileHelloJar"
+}

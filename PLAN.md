@@ -1,7 +1,9 @@
 # AinoCraft Launcher — Plan
 
-Created 2026-12-20. Status: Phase 0a proof implemented, awaiting
-build + OPPO A3x device test (pushed is not verified). The proof
+Created 2026-12-20. Status: Phase 0a proof implemented; first CI
+run (2026-12-20, run #1 on `67b34ef`) passed Checks but failed in
+the APK job at Gradle packaging — fix pushed, awaiting rebuild +
+OPPO A3x device test (pushed is not verified). The proof
 app downloads the pinned OpenJDK 8 ARM64 runtime, starts the JVM
 in-process in a :game process, runs a hello jar, traps
 System.exit(7), and shows output on a checker screen. It does not
