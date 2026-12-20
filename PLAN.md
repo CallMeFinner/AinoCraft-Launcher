@@ -78,7 +78,14 @@ make an APK. No launcher logic lives outside Rust.
    is playable.
 4. **Playable.** Graphics translation tuned for Adreno 610,
    touch controls, performance presets (Low/Balanced/High),
-   measured FPS on device, one change at a time.
+   measured FPS on device, one change at a time. Renderer is a
+   user-visible choice with an Auto default: **GL4ES** (OpenGL →
+   OpenGL ES, safe fallback) and **Zink** (OpenGL → Vulkan, Mesa).
+   Minecraft 1.16.5 itself only speaks OpenGL, so Vulkan reaches
+   the GPU through Zink translation, not as the game's own
+   renderer. Auto probes the device and picks; the A3x default is
+   decided by measured FPS and stability on device, not assumed.
+   A crash on one renderer falls back to the other.
 5. **Release.** Signed APK on GitHub Releases, honest device
    requirements, account-ownership rule up front.
 6. **Later.** Fabric/Forge mods, modpacks, server list, skins,
