@@ -2,11 +2,14 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use sha1::{Digest, Sha1};
 
+use crate::assets::{asset_object_url, AssetIndex};
 use crate::instance::InstanceLayout;
-use crate::version::VersionDetails;
+use crate::manifest::VersionEntry;
+use crate::version::{fetch_version_details, VersionDetails};
 
 /// Progress callback `(completed_bytes, total_bytes, status_line)`.
 pub type ProgressFn<'a> = &'a mut dyn FnMut(u64, u64, String);
@@ -152,6 +155,89 @@ pub fn download_verified(item: &DownloadItem) -> Result<bool, String> {
     std::fs::rename(&part_path, &item.path)
         .map_err(|e| format!("rename {}: {e}", item.path.display()))?;
     Ok(true)
+}
+
+/// Download and SHA-1 verify a version's JSON, client jar, libraries,
+/// asset index, and asset objects into `layout`.
+pub fn install_version(
+    entry: &VersionEntry,
+    layout: &InstanceLayout,
+    os_name: &str,
+    os_arch: &str,
+    cancel: &AtomicBool,
+    progress: ProgressFn,
+) -> Result<VersionDetails, String> {
+    layout.ensure_dirs()?;
+    progress(0, 1, format!("Fetching metadata for {}...", entry.id));
+
+    let details = fetch_version_details(&entry.url)?;
+    let details_json =
+        serde_json::to_string_pretty(&details).map_err(|e| format!("encode version json: {e}"))?;
+    std::fs::write(layout.version_json_path(), details_json)
+        .map_err(|e| format!("write version json: {e}"))?;
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Download cancelled.".to_string());
+    }
+
+    let core_items = build_download_plan(&details, layout, os_name, os_arch);
+    let core_total: u64 = core_items.iter().map(|i| i.size).sum();
+    let mut completed: u64 = 0;
+
+    for (idx, item) in core_items.iter().enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("Download cancelled.".to_string());
+        }
+        progress(
+            completed,
+            core_total.max(1),
+            format!(
+                "Core [{}/{}]: {}",
+                idx + 1,
+                core_items.len(),
+                item.label
+            ),
+        );
+        download_verified(item)?;
+        completed = completed.saturating_add(item.size);
+    }
+
+    let index_path = layout.asset_index_path(&details.asset_index.id);
+    let index_text = std::fs::read_to_string(&index_path)
+        .map_err(|e| format!("read {}: {e}", index_path.display()))?;
+    let asset_index = AssetIndex::from_json(&index_text)?;
+    let asset_total = asset_index.total_bytes();
+    let grand_total = core_total.saturating_add(asset_total).max(1);
+    let total_assets = asset_index.objects.len();
+
+    for (idx, (name, obj)) in asset_index.objects.iter().enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("Download cancelled.".to_string());
+        }
+        if idx % 10 == 0 || idx + 1 == total_assets {
+            progress(
+                completed,
+                grand_total,
+                format!("Assets [{}/{}]: {name}", idx + 1, total_assets),
+            );
+        }
+        let item = DownloadItem {
+            label: format!("asset {name}"),
+            url: asset_object_url(&obj.hash),
+            path: layout.asset_object_path(&obj.hash),
+            sha1: obj.hash.clone(),
+            size: obj.size,
+        };
+        download_verified(&item)?;
+        completed = completed.saturating_add(obj.size);
+    }
+
+    progress(
+        grand_total,
+        grand_total,
+        format!("Installed {} ({total_assets} assets).", details.id),
+    );
+    Ok(details)
 }
 
 #[cfg(test)]

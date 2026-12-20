@@ -14,7 +14,7 @@ mod extract;
 mod jvm;
 mod pack;
 
-pub use jvm::{run_jar, JvmRun};
+pub use jvm::{run_argv, run_jar, JvmRun};
 pub use pack::RUNTIME_PACK;
 
 use std::path::{Path, PathBuf};

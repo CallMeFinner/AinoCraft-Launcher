@@ -18,8 +18,14 @@ use winit::event::WindowEvent;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{Window, WindowId};
 
+use ainocraft_auth::AccountStore;
+use ainocraft_core::{
+    build_launch_command, is_version_installed, InstanceLayout, LaunchConfig, LaunchMode,
+    LaunchRequest, VersionDetails,
+};
+
 use crate::bridge;
-use crate::demo::{DemoState, Tab};
+use crate::demo::{missing_native_libs, DemoState, Tab};
 use crate::gpu::{Gpu, CLEAR_COLOR};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -193,13 +199,15 @@ impl App {
         let backend = gpu.backend_name.clone();
         let adapter = gpu.adapter_name.clone();
         let mut run_clicked = false;
+        let mut play_clicked = false;
         let mut close_clicked = false;
 
+        self.demo.sync_auth_result();
         let demo = &mut self.demo;
         let full_output = self.egui_ctx.run_pass(raw_input, |ctx| {
             ctx.root_ui(|root| {
                 egui::CentralPanel::default().show(root, |ui| {
-                    ui.heading("AinoCraft Launcher — Pure Rust Demo");
+                    ui.heading("AinoCraft Launcher — Pure Rust");
                     ui.label(format!(
                         "Process: {} · GPU: {adapter} ({backend})",
                         role.label()
@@ -217,20 +225,53 @@ impl App {
 
                     match active_tab {
                         Tab::Phase0a => {
-                            ui.label("Proof: download OpenJDK 8, start JVM in-process,");
-                            ui.label("run hello.jar, trap System.exit(7).");
-                            ui.separator();
+                            let ver = demo.selected_version.clone();
+                            let installed = files_dir
+                                .as_ref()
+                                .map(|dir| is_version_installed(dir, &ver))
+                                .unwrap_or(false);
+                            let signed_in = demo.account_session.is_some();
+                            let missing_natives = files_dir
+                                .as_ref()
+                                .map(|dir| missing_native_libs(dir, &ver, demo.renderer))
+                                .unwrap_or_default();
 
                             match role {
                                 Role::Launcher => {
-                                    if ui
-                                        .add_sized(
-                                            [320.0, 56.0],
-                                            egui::Button::new("▶ Run Phase 0a proof"),
-                                        )
-                                        .clicked()
-                                    {
-                                        run_clicked = true;
+                                    ui.horizontal_wrapped(|ui| {
+                                        if ui
+                                            .add_sized(
+                                                [240.0, 50.0],
+                                                egui::Button::new("▶ Run Phase 0a proof"),
+                                            )
+                                            .clicked()
+                                        {
+                                            run_clicked = true;
+                                        }
+                                        let can_play = installed && signed_in;
+                                        if ui
+                                            .add_enabled(
+                                                can_play,
+                                                egui::Button::new(format!("▶ Launch {ver}"))
+                                                    .min_size(egui::vec2(220.0, 50.0)),
+                                            )
+                                            .clicked()
+                                        {
+                                            play_clicked = true;
+                                        }
+                                    });
+                                    let mut notes = Vec::new();
+                                    if !signed_in {
+                                        notes.push("sign in on Account tab");
+                                    }
+                                    if !installed {
+                                        notes.push("install version on Versions tab");
+                                    }
+                                    if !missing_natives.is_empty() {
+                                        notes.push("LWJGL/GL4ES native bridge not yet bundled");
+                                    }
+                                    if !notes.is_empty() {
+                                        ui.label(format!("Remaining for play: {}", notes.join(" · ")));
                                     }
                                 }
                                 Role::Game => {
@@ -258,15 +299,15 @@ impl App {
                                     }
                                 });
                         }
-                        Tab::Versions => demo.render_versions(ui),
+                        Tab::Versions => demo.render_versions(ui, files_dir.as_ref()),
                         Tab::Account => demo.render_account(ui, files_dir.as_ref()),
-                        Tab::TouchDemo => demo.render_touch_demo(ui),
+                        Tab::TouchDemo => demo.render_touch_demo(ui, files_dir.as_ref()),
                     }
                 });
             });
         });
 
-        if run_clicked {
+        if run_clicked || play_clicked {
             // Clear the previous run's status and JVM output so this
             // run's lines are unambiguous in a screenshot.
             if let Some(path) = &status_path {
@@ -274,6 +315,22 @@ impl App {
             }
             if let Some(dir) = &files_dir {
                 let _ = std::fs::remove_file(dir.join("jvm-output.log"));
+                let request = if play_clicked {
+                    LaunchRequest::minecraft(
+                        self.demo.selected_version.clone(),
+                        self.demo.max_memory_mb,
+                        self.demo.renderer,
+                    )
+                } else {
+                    LaunchRequest::phase0a()
+                };
+                if let Err(error) = request.save(dir) {
+                    self.status.push(
+                        self.role,
+                        files_dir.as_ref(),
+                        format!("FAIL: save launch request: {error}"),
+                    );
+                }
             }
             if let Ok(mut lines) = self.status.lines.lock() {
                 lines.clear();
@@ -282,7 +339,14 @@ impl App {
                 Ok(()) => self.status.push(
                     self.role,
                     files_dir.as_ref(),
-                    "Started :game process...".to_string(),
+                    if play_clicked {
+                        format!(
+                            "Started :game process for Minecraft {}...",
+                            self.demo.selected_version
+                        )
+                    } else {
+                        "Started :game process (Phase 0a proof)...".to_string()
+                    },
                 ),
                 Err(error) => self.status.push(
                     self.role,
@@ -367,8 +431,110 @@ impl App {
     }
 }
 
-/// The Phase 0a proof itself, run on the game-process worker thread.
+/// Dispatch the `:game` process worker thread based on `launch_request.json`.
 fn run_proof(files_dir: &PathBuf, status: &StatusLog) {
+    let request = LaunchRequest::load(files_dir);
+    match request.action {
+        LaunchMode::Phase0a => run_phase0a_proof(files_dir, status),
+        LaunchMode::Minecraft {
+            version_id,
+            max_memory_mb,
+            renderer,
+        } => run_minecraft_launch(files_dir, status, &version_id, max_memory_mb, renderer),
+    }
+}
+
+/// Launch an installed Minecraft version in `:game`.
+fn run_minecraft_launch(
+    files_dir: &PathBuf,
+    status: &StatusLog,
+    version_id: &str,
+    max_memory_mb: u32,
+    renderer: ainocraft_core::RendererBackend,
+) {
+    let role = Role::Game;
+    let mut report = |line: String| status.push(role, Some(files_dir), line);
+
+    report(format!(
+        "Preparing Minecraft {version_id} ({max_memory_mb} MB, {})",
+        renderer.label()
+    ));
+
+    let Some(session) = AccountStore::new(files_dir).load() else {
+        report("FAIL: no signed-in Microsoft account found.".to_string());
+        return;
+    };
+
+    let layout = InstanceLayout::new(files_dir, version_id);
+    let version_json = match std::fs::read_to_string(layout.version_json_path()) {
+        Ok(text) => text,
+        Err(err) => {
+            report(format!("FAIL: read version json: {err}"));
+            return;
+        }
+    };
+    let details = match VersionDetails::from_json(&version_json) {
+        Ok(details) => details,
+        Err(err) => {
+            report(format!("FAIL: parse version json: {err}"));
+            return;
+        }
+    };
+
+    let missing = missing_native_libs(files_dir, version_id, renderer);
+    if !missing.is_empty() {
+        report(format!(
+            "BLOCKED: missing Android native bridge libraries in {}: {}",
+            layout.natives_dir.display(),
+            missing.join(", ")
+        ));
+        report("Game files and account are ready; LWJGL3/GL4ES native pack is next.".to_string());
+        return;
+    }
+
+    let install = match ainocraft_runtime::ensure_runtime(files_dir, &mut report) {
+        Ok(install) => install,
+        Err(error) => {
+            report(format!("FAIL: runtime install: {error}"));
+            return;
+        }
+    };
+
+    let cfg = LaunchConfig {
+        player_name: session.player_name,
+        player_uuid: session.player_uuid,
+        access_token: session.mc_access_token,
+        user_type: "msa".to_string(),
+        max_memory_mb,
+        renderer,
+        os_name: "linux".to_string(),
+        os_arch: "arm64".to_string(),
+    };
+    let cmd = build_launch_command(&details, &layout, &cfg);
+    let argv = cmd.to_argv();
+    report(format!(
+        "Launching {} ({} classpath entries, {} args)...",
+        cmd.main_class,
+        cmd.classpath.len(),
+        argv.len()
+    ));
+
+    match ainocraft_runtime::run_argv(&install.java_home, &argv, files_dir, &mut report) {
+        Ok(run) => {
+            for line in run.output.lines().rev().take(40).collect::<Vec<_>>().into_iter().rev() {
+                report(format!("java> {line}"));
+            }
+            report(format!(
+                "Minecraft exited: code {} (trapped={})",
+                run.exit_code, run.trapped_exit
+            ));
+        }
+        Err(error) => report(format!("FAIL: JVM launch: {error}")),
+    }
+}
+
+/// The Phase 0a proof itself, run on the game-process worker thread.
+fn run_phase0a_proof(files_dir: &PathBuf, status: &StatusLog) {
     let role = Role::Game;
     let mut report = |line: String| status.push(role, Some(files_dir), line);
 

@@ -125,6 +125,29 @@ pub fn run_jar(
     work_dir: &Path,
     status: StatusFn,
 ) -> Result<JvmRun, String> {
+    let argv = vec![
+        "java".to_string(),
+        "-Djava.awt.headless=true".to_string(),
+        "-jar".to_string(),
+        jar_path.to_string_lossy().into_owned(),
+    ];
+    run_argv(java_home, &argv, work_dir, status)
+}
+
+/// Run an arbitrary `JLI_Launch` argv vector on the runtime at
+/// `java_home`, in this process.
+///
+/// Used both by the Phase 0a proof (`run_jar`) and to launch
+/// Minecraft's main class with its full classpath and arguments.
+pub fn run_argv(
+    java_home: &Path,
+    argv: &[String],
+    work_dir: &Path,
+    status: StatusFn,
+) -> Result<JvmRun, String> {
+    if argv.is_empty() {
+        return Err("argv must not be empty".to_string());
+    }
     std::fs::create_dir_all(work_dir).map_err(|e| format!("create {}: {e}", work_dir.display()))?;
     set_environment(java_home, work_dir);
 
@@ -143,15 +166,16 @@ pub fn run_jar(
     let log_c = CString::new(log_path.to_string_lossy().into_owned())
         .map_err(|_| "log path contains NUL".to_string())?;
 
+    let mut c_argv = Vec::with_capacity(argv.len());
+    for arg in argv {
+        c_argv.push(
+            CString::new(arg.as_str()).map_err(|_| format!("JVM arg contains NUL: {arg}"))?,
+        );
+    }
+
     let args = Box::into_raw(Box::new(LaunchArgs {
         launch,
-        argv: vec![
-            CString::new("java").unwrap(),
-            CString::new("-Djava.awt.headless=true").unwrap(),
-            CString::new("-jar").unwrap(),
-            CString::new(jar_path.to_string_lossy().into_owned())
-                .map_err(|_| "jar path contains NUL".to_string())?,
-        ],
+        argv: c_argv,
     }));
 
     status("Starting JVM (JLI_Launch)...".to_string());

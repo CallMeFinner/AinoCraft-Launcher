@@ -1,13 +1,15 @@
 //! JVM + Minecraft launch argument builder.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
 
 use crate::instance::InstanceLayout;
 use crate::version::{rules_allow, ArgumentEntry, VersionDetails};
 
 /// Graphics translation backend selectable by the user.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RendererBackend {
     /// Probe device and pick best tested backend.
     Auto,
@@ -33,6 +35,70 @@ impl RendererBackend {
             RendererBackend::Zink => "libOSMesa.so",
         }
     }
+}
+
+/// Mode passed from the launcher process to the `:game` process via
+/// `launch_request.json` in app-private storage.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum LaunchMode {
+    Phase0a,
+    Minecraft {
+        version_id: String,
+        max_memory_mb: u32,
+        renderer: RendererBackend,
+    },
+}
+
+/// Persisted handoff file read by `:game` on startup.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LaunchRequest {
+    pub action: LaunchMode,
+}
+
+impl LaunchRequest {
+    pub fn file_path(app_files_dir: &Path) -> PathBuf {
+        app_files_dir.join("launch_request.json")
+    }
+
+    pub fn phase0a() -> Self {
+        Self {
+            action: LaunchMode::Phase0a,
+        }
+    }
+
+    pub fn minecraft(version_id: String, max_memory_mb: u32, renderer: RendererBackend) -> Self {
+        Self {
+            action: LaunchMode::Minecraft {
+                version_id,
+                max_memory_mb,
+                renderer,
+            },
+        }
+    }
+
+    pub fn save(&self, app_files_dir: &Path) -> Result<(), String> {
+        std::fs::create_dir_all(app_files_dir)
+            .map_err(|e| format!("create {}: {e}", app_files_dir.display()))?;
+        let path = Self::file_path(app_files_dir);
+        let text =
+            serde_json::to_string_pretty(self).map_err(|e| format!("encode request: {e}"))?;
+        std::fs::write(&path, text).map_err(|e| format!("write {}: {e}", path.display()))
+    }
+
+    pub fn load(app_files_dir: &Path) -> Self {
+        let path = Self::file_path(app_files_dir);
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_else(Self::phase0a)
+    }
+}
+
+/// Return true if a version's JSON metadata and client jar are present.
+pub fn is_version_installed(app_files_dir: &Path, version_id: &str) -> bool {
+    let layout = InstanceLayout::new(app_files_dir, version_id);
+    layout.version_json_path().is_file() && layout.client_jar_path().is_file()
 }
 
 /// Inputs needed to construct a Minecraft launch command.
@@ -256,5 +322,13 @@ mod tests {
             cmd.game_args,
             vec!["--username", "Player", "--version", "1.16.5"]
         );
+    }
+
+    #[test]
+    fn launch_request_roundtrips() {
+        let req = LaunchRequest::minecraft("1.16.5".to_string(), 1024, RendererBackend::Gl4es);
+        let json = serde_json::to_string(&req).unwrap();
+        let back: LaunchRequest = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, req);
     }
 }
