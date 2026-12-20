@@ -1,71 +1,84 @@
 # AinoCraft Launcher — Plan
 
 Created 2026-12-20. Status: planning, no code yet.
+Route decided 2026-12-20 by kaizen: **from scratch, pure Rust core**,
+other languages only where truly needed.
 
 ## Goal
 
 Play Minecraft: Java Edition on Android, with your own Microsoft
 account that owns the game. No game files distributed, no cracked
-accounts.
+accounts. First target device: OPPO A3x (Adreno 610, 90 Hz).
 
-## The two routes
+## Language rule
 
-### Route A — Fork Amethyst-Android (recommended)
+Rust is the core, same rule as AinsoftStudio-Engine: if it can be
+done in Rust, it is done in Rust. Launcher logic, interface, account
+flow, downloading, version/instance management, launch building,
+touch controls, and settings are all ours, in Rust.
 
-PojavLauncher (the launcher that proved Java Edition on Android) is
-archived; its repository names AngelAuraMC/Amethyst-Android as the
-successor. Forking it gives us, on day one:
+Three parts cannot be Rust, because the game itself demands them.
+These are existing open-source components we bundle or download,
+with their licenses and credits kept — not code we pretend is ours:
 
-- Java runtimes that run on Android (multiple versions, matched to
-  the Minecraft version being launched)
-- Graphics translation layers for mobile GPUs
-- Microsoft account sign-in and version downloading
-- Touch controls, mod loader support (Fabric/Forge)
+1. **Java runtime (OpenJDK, ARM64 Android build).** Minecraft is a
+   Java program; only a JVM can run it. Writing our own JVM is a
+   multi-year project of its own, so the launcher ships/downloads
+   an OpenJDK runtime matched to the Minecraft version (Java 8 for
+   1.16.5 and older, 17 for 1.18–1.20.4, 21 for 1.20.5+).
+2. **LWJGL natives + GLFW/OpenAL bridges.** The game talks to the
+   window, input, and sound through LWJGL; Android needs patched
+   native libraries for that.
+3. **Graphics translation (GL4ES / Zink / similar).** The game draws
+   with desktop OpenGL; mobile GPUs speak OpenGL ES / Vulkan. A
+   translation layer converts between them.
 
-Our work then goes where players feel it: first-run setup, control
-layout, performance defaults for low-end phones (Adreno 610 class),
-and the Ainsoft interface. License obligations stay: source open,
-upstream credits and notices kept. This repo is GPL-3.0; LGPL-3.0
-upstream code can be combined under GPL-3.0 as the LGPL permits,
-with its notices intact.
+A thin Android shell (manifest, Gradle packaging) exists only to
+make an APK. No launcher logic lives outside Rust.
 
-Cost: we inherit a large codebase we did not write, and must learn it
-before changing it safely.
+## Architecture (Rust crates, one job each)
 
-### Route B — From scratch
+- `ainocraft-core` — version manifest parsing, download + SHA-1
+  verification, instance folders, launch argument building.
+- `ainocraft-auth` — Microsoft sign-in (device-code flow, no
+  password ever touches the app), token storage, ownership check.
+- `ainocraft-runtime` — Java runtime download/extract/verify,
+  environment setup, starting the JVM process, log capture.
+- `ainocraft-input` — touch control layout, mapping touches to the
+  key/mouse events the game expects.
+- `ainocraft-app` — Android entry point and interface (same stack
+  as AinsoftStudio-Engine: NativeActivity + winit + egui).
 
-Write our own launcher UI, account flow, version manager, and then
-still solve the Java runtime and graphics translation problems —
-which are the hard 90% and took the PojavLauncher team years.
+## Phases (each needs kaizen's device PASS before the next)
 
-Cost: months before the game even opens. Not recommended as the
-first version; possible later once we understand the stack from
-Route A.
-
-## Phases (Route A)
-
-1. **Repo + fork.** Create `CallMeFinner/AinoCraft-Launcher`, fork
-   Amethyst-Android into it (or start from its code with history and
-   credits), confirm it builds in GitHub Actions.
-2. **First phone test.** Install the unmodified build on the OPPO
-   A3x, sign in, launch a version, record FPS and problems. This is
-   the known-good baseline; every later change compares against it.
-3. **Rebrand.** Name, icon (Aino), interface theme. Mockup approved
-   before code, per project rules.
-4. **Low-end defaults.** Renderer choice, memory allocation, render
-   distance and control layout tuned for Adreno 610-class phones,
-   measured on device, one change at a time.
-5. **Release.** Signed APK through GitHub Releases, with honest
-   device requirements and the account-ownership rule up front.
-
-Each phase needs a device PASS before the next one starts.
+0. **Proof first, biggest risk first.** A minimal Rust app on the
+   A3x starts the bundled OpenJDK and runs a hello-world jar,
+   showing its output on screen. If Java cannot run on the phone,
+   nothing else matters — so this is proven before any UI work.
+1. **Launcher shell.** Mockup approved by kaizen, then the Rust
+   interface: home, version picker, settings, FPS/log view.
+2. **Account + download.** Microsoft sign-in, ownership check,
+   version list from Mojang's manifest, game files downloaded from
+   Mojang's servers and verified.
+3. **First launch.** One vanilla version boots to the title screen
+   on the A3x. Which version first is kaizen's decision (older =
+   lighter and Java 8; newer = heavier, more players).
+4. **Playable.** Graphics translation tuned for Adreno 610,
+   touch controls, performance presets (Low/Balanced/High),
+   measured FPS on device, one change at a time.
+5. **Release.** Signed APK on GitHub Releases, honest device
+   requirements, account-ownership rule up front.
+6. **Later.** Fabric/Forge mods, modpacks, server list, skins,
+   controller/keyboard-mouse, Tagalog language.
 
 ## Rules
 
 - Own Microsoft account that owns Minecraft: Java Edition, always.
 - No game files, assets, or accounts distributed by this project.
-- Upstream license and credits are kept, never removed.
+- Bundled components keep their licenses and credits, never removed.
 - One change at a time; compare against the last known-good build;
   revert first if a change makes the phone result worse.
 - Pushed is not verified: build green and phone test are separate
   claims, reported separately.
+- Mockup approved before interface code, detailed and accurate to
+  exactly what is being added.

@@ -34,16 +34,13 @@ have to stand in for keyboard and mouse.
 
 ## Direction
 
-The reference point for this kind of launcher is PojavLauncher, which
-is now archived; its own repository names Amethyst-Android as the
-successor. Building the runtime and graphics layers from zero is years
-of work, so the realistic route is to fork the maintained open-source
-launcher, keep its license and credits intact, and improve the parts
-players feel: setup, controls, performance defaults for low-end
-phones, and a clean Ainsoft interface.
-
-Final route (fork vs. from-scratch) is decided in `PLAN.md` before any
-code lands.
+Built from scratch with a pure Rust core: launcher logic, interface,
+account flow, downloading, and touch controls are all Rust, written
+for this project. Three existing open-source components are bundled
+because the game itself demands them and they cannot be Rust: an
+OpenJDK Java runtime (only a JVM can run a Java game), LWJGL native
+libraries, and a desktop-OpenGL-to-mobile graphics translation layer.
+Their licenses and credits stay intact. See `PLAN.md`.
 
 ## Target device
 
@@ -53,7 +50,7 @@ almost anywhere.
 
 ## License
 
-This repository is GPL-3.0 (see `LICENSE`). If the project forks
-LGPL-3.0 upstream code, upstream copyright and license notices are
-kept intact, and the combined work is distributed under GPL-3.0 as
-the LGPL permits.
+This repository is GPL-3.0 (see `LICENSE`). Bundled third-party
+components (OpenJDK, LWJGL, graphics translation) keep their own
+licenses and copyright notices, listed in the app and in this repo
+as they are added.
