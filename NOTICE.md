@@ -1,0 +1,27 @@
+# Third-party notices
+
+AinoCraft Launcher is GPL-3.0 (see `LICENSE`). Components below
+are not part of this repository's source; they are downloaded at
+first run or bundled later, with their own licenses kept intact.
+
+## OpenJDK 8 (Java runtime, downloaded at first run)
+
+- What: OpenJDK 8 Android ARM64 runtime (1.8.0_482), used to run
+  Minecraft: Java Edition and, in Phase 0a, the hello-world jar.
+- License: GNU GPL version 2 with the Classpath Exception
+  (GPLv2+CE). The runtime archive contains its own `LICENSE` and
+  `THIRD_PARTY_README` files, extracted with it on device.
+- Source/build: https://github.com/AngelAuraMC/angelauramc-openjdk-build
+  (build scripts for the Android OpenJDK port; release
+  `download_jre8`, asset `jre8-android-arm64.tar.xz`).
+- The download URL and SHA-256 are pinned in
+  `crates/ainocraft-runtime/src/pack.rs` and verified on device
+  before extraction.
+
+## Planned later components (not yet bundled)
+
+- LWJGL native libraries — BSD-3-Clause.
+- GL4ES / Mesa Zink graphics translation — MIT.
+
+Minecraft itself is never distributed by this project; game files
+are downloaded from Mojang with the player's own account.

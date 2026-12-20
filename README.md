@@ -2,9 +2,11 @@
 
 An Android launcher for Minecraft: Java Edition, by Ainsoft.
 
-> Status: planning. No release yet, no code in this repository yet.
-> This README describes the goal and the rules the project will follow,
-> not a finished product.
+> Status: Phase 0a proof. The app currently is a diagnostic
+> checker screen: it downloads an OpenJDK 8 ARM64 runtime, starts
+> the JVM in-process in a separate :game process, runs a
+> hello-world jar, and reports output and exit code. It cannot
+> play Minecraft yet. See `PLAN.md` and `docs/ARCHITECTURE.md`.
 
 ## What it is
 

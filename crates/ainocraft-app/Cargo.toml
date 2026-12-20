@@ -1,0 +1,24 @@
+[package]
+name = "ainocraft-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "AinoCraft Launcher Android app (pure Rust core, NativeActivity)"
+
+# cdylib is what Android loads through NativeActivity.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ainocraft-runtime.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+egui.workspace = true
+egui-wgpu.workspace = true
+egui-winit.workspace = true
+pollster.workspace = true
+log.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni.workspace = true

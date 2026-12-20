@@ -1,0 +1,13 @@
+# Build output
+/target/
+**/target/
+
+# Android packaging output and generated files
+/android/app/build/
+/android/app/src/main/jniLibs/
+/android/app/src/main/assets/hello.jar
+/android/local.properties
+/android/.gradle/
+
+# Local research notes are not part of the published repo
+/RESEARCH-POJAV.md

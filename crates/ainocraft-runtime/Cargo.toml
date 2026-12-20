@@ -1,0 +1,18 @@
+[package]
+name = "ainocraft-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Java runtime download, verification, extraction, and in-process JVM launch for AinoCraft"
+
+[dependencies]
+log.workspace = true
+libloading.workspace = true
+ureq.workspace = true
+tar.workspace = true
+xz2.workspace = true
+sha2.workspace = true
+
+[build-dependencies]
+cc = "1.2"

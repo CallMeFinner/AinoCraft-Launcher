@@ -1,0 +1,6 @@
+[toolchain]
+# Pinned so local, CI, and phone builds use the same compiler.
+# Same pin as AinsoftStudio-Engine.
+channel = "1.100.1"
+targets = ["aarch64-linux-android"]
+components = ["rustfmt", "clippy"]

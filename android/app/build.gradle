@@ -1,0 +1,81 @@
+// The app is the Rust library (libainocraft_app.so) loaded by
+// NativeActivity subclasses. This file only packages it: name,
+// versions, ABI, and the build-time hello.jar asset.
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.ainsoft.ainocraft"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.ainsoft.ainocraft"
+        minSdk 28          // Android 9 and up
+        targetSdk 35
+        versionCode 1
+        versionName "0.1.0"
+
+        ndk {
+            // Phase 0a targets the arm64 test phone only; other
+            // ABIs arrive with their runtime packs in later waves.
+            abiFilters "arm64-v8a"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Extract the .so on install so NativeActivity can
+            // load it the classic way on every device.
+            useLegacyPackaging = true
+        }
+    }
+}
+
+// Build the Rust library into jniLibs. Needs cargo + cargo-ndk +
+// NDK on PATH (see docs/BUILDING.md). CI runs this before Gradle;
+// the task is here for local builds.
+tasks.register("buildRustLibs", Exec) {
+    workingDir = file("../..")
+    commandLine "cargo", "ndk",
+            "-t", "arm64-v8a",
+            "-o", "android/app/src/main/jniLibs",
+            "build", "-p", "ainocraft-app", "--release"
+}
+
+// Compile hello/Hello.java into assets/hello.jar at build time so
+// no binary jar is committed. Target Java 8 bytecode: the runtime
+// that will execute it is OpenJDK 8.
+tasks.register("compileHelloJar", Exec) {
+    def source = file("../../hello/Hello.java")
+    def classesDir = layout.buildDirectory.dir("hello-classes")
+    def asset = file("src/main/assets/hello.jar")
+    inputs.file source
+    outputs.file asset
+    doFirst {
+        classesDir.get().asFile.mkdirs()
+        asset.parentFile.mkdirs()
+    }
+    commandLine "sh", "-c",
+            "javac --release 8 -d ${classesDir.get().asFile} ${source} " +
+            "&& jar --create --file ${asset} --main-class Hello " +
+            "-C ${classesDir.get().asFile} ."
+}
+
+tasks.named("preBuild") {
+    dependsOn "compileHelloJar"
+}
