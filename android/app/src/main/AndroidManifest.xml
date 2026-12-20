@@ -14,6 +14,8 @@
 
     <application
         android:label="AinoCraft"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
         android:hasCode="true">
 
         <activity

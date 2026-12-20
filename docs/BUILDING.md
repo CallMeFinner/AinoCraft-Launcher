@@ -34,7 +34,10 @@ cd android && gradle assembleDebug --no-daemon
 
 Gradle's `compileHelloJar` task compiles `hello/Hello.java` into
 `android/app/src/main/assets/hello.jar` during the build; the jar
-is generated, never committed. The APK lands at
+is generated, never committed. Likewise, `generateLauncherIcon`
+decodes `android/icon/ic_launcher.png.b64` into the transparent
+launcher icon PNG under `android/app/src/main/res/drawable/`.
+The APK lands at
 `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## CI

@@ -6,6 +6,7 @@
 /android/app/build/
 /android/app/src/main/jniLibs/
 /android/app/src/main/assets/hello.jar
+/android/app/src/main/res/drawable/ic_launcher.png
 /android/local.properties
 /android/.gradle/
 

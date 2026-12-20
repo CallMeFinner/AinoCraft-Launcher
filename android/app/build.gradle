@@ -1,6 +1,6 @@
 // The app is the Rust library (libainocraft_app.so) loaded by
 // NativeActivity subclasses. This file only packages it: name,
-// versions, ABI, and the build-time hello.jar asset.
+// versions, ABI, and the build-time hello.jar asset and icon.
 plugins {
     id "com.android.application"
 }
@@ -76,8 +76,23 @@ tasks.register("compileHelloJar", Exec) {
             "-C ${classesDir.get().asFile} ."
 }
 
+// Decode the launcher icon from base64 text at build time so no
+// binary PNG is committed, same reason as hello.jar above. The
+// transparent PNG is the icon itself (no adaptive-icon square),
+// so it floats on the home screen.
+tasks.register("generateLauncherIcon") {
+    def source = file("../icon/ic_launcher.png.b64")
+    def output = file("src/main/res/drawable/ic_launcher.png")
+    inputs.file source
+    outputs.file output
+    doLast {
+        output.parentFile.mkdirs()
+        output.bytes = source.text.replaceAll("\\s", "").decodeBase64()
+    }
+}
+
 tasks.named("preBuild") {
-    dependsOn "compileHelloJar"
+    dependsOn "compileHelloJar", "generateLauncherIcon"
 }
 
 // merge<Variant>Assets reads src/main/assets, which contains the
@@ -86,4 +101,10 @@ tasks.named("preBuild") {
 // preBuild anchor alone does not create that edge.
 tasks.matching { it.name ==~ /merge.+Assets/ }.configureEach {
     dependsOn "compileHelloJar"
+}
+
+// Same implicit-dependency edge for resources: merge<Variant>Resources
+// reads src/main/res, which contains the generated icon PNG.
+tasks.matching { it.name ==~ /merge.+Resources/ }.configureEach {
+    dependsOn "generateLauncherIcon"
 }
