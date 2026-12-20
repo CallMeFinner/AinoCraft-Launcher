@@ -51,18 +51,30 @@ make an APK. No launcher logic lives outside Rust.
 
 ## Phases (each needs kaizen's device PASS before the next)
 
-0. **Proof first, biggest risk first.** A minimal Rust app on the
-   A3x starts the bundled OpenJDK and runs a hello-world jar,
-   showing its output on screen. If Java cannot run on the phone,
-   nothing else matters — so this is proven before any UI work.
+0. **Proof first, biggest risk first.** Split in two:
+   - **0a — JVM survival.** A minimal Rust app on the A3x starts the
+     bundled OpenJDK in-process (dlopen + JNI launch, the way mobile
+     launchers must do it — there is no `java` binary to exec) and
+     runs a hello-world jar, showing its output on screen. Exit
+     trapping and relaunch are proven here, in a separate game
+     process so a game crash cannot kill the launcher.
+   - **0b — Runtime sourcing.** Decide bundle-in-APK vs first-run
+     download for the Java runtime, measured by size on device.
+   If Java cannot run on the phone, nothing else matters — so this
+   is proven before any UI work. A small native shim (C/JNI) for
+   JVM launch, EGL surface handoff, and input bridging is expected
+   "other language only if needed" work; all logic around it stays
+   Rust. AWT/installer-GUI support is deferred — not needed to play.
 1. **Launcher shell.** Mockup approved by kaizen, then the Rust
    interface: home, version picker, settings, FPS/log view.
 2. **Account + download.** Microsoft sign-in, ownership check,
    version list from Mojang's manifest, game files downloaded from
    Mojang's servers and verified.
 3. **First launch.** One vanilla version boots to the title screen
-   on the A3x. Which version first is kaizen's decision (older =
-   lighter and Java 8; newer = heavier, more players).
+   on the A3x. Which version first is kaizen's decision. Note from
+   research: 1.16.5 (Java 8) drags in legacy paths (unpack200,
+   old LWJGL), so a Java 17+ version such as 1.20.1 is materially
+   cheaper to support first, even though the game itself is heavier.
 4. **Playable.** Graphics translation tuned for Adreno 610,
    touch controls, performance presets (Low/Balanced/High),
    measured FPS on device, one change at a time.
