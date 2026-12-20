@@ -1,6 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/ainocraft-core",
+    "crates/ainocraft-auth",
+    "crates/ainocraft-input",
     "crates/ainocraft-runtime",
     "crates/ainocraft-app",
 ]
@@ -15,7 +18,13 @@ repository = "https://github.com/CallMeFinner/AinoCraft-Launcher"
 # wgpu/egui/winit versions match AinsoftStudio-Engine, which already
 # builds and runs on the target phone; bump them together, deliberately.
 [workspace.dependencies]
+ainocraft-core = { path = "crates/ainocraft-core" }
+ainocraft-auth = { path = "crates/ainocraft-auth" }
+ainocraft-input = { path = "crates/ainocraft-input" }
 ainocraft-runtime = { path = "crates/ainocraft-runtime" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha1 = "0.10"
 wgpu = "30.0.2"
 winit = { version = "0.30.13", features = ["android-native-activity"] }
 # default_fonts is opt-in in egui; without it text renders as tofu.

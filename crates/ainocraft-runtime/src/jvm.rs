@@ -41,13 +41,14 @@ type JliLaunch = unsafe extern "C" fn(
 ) -> c_int;
 
 extern "C" {
+    fn ainocraft_install_exit_hooks(path_prefix: *const c_char) -> c_int;
     fn ainocraft_run_trapped(
         function: extern "C" fn(*mut c_void) -> c_int,
         arg: *mut c_void,
         trapped: *mut c_int,
     ) -> c_int;
     fn ainocraft_redirect_stdio(path: *const c_char) -> c_int;
-    fn ainocraft_restore_stdio(saved_stdout: c_int);
+    fn ainocraft_restore_stdio();
 }
 
 struct LaunchArgs {
@@ -130,11 +131,17 @@ pub fn run_jar(
     status("Loading JVM libraries...".to_string());
     let launch = preload_libraries(java_home, status)?;
 
+    let java_home_c = CString::new(java_home.to_string_lossy().into_owned())
+        .map_err(|_| "JAVA_HOME contains NUL".to_string())?;
+    // SAFETY: java_home_c is a live NUL-terminated path prefix.
+    let patched_slots = unsafe { ainocraft_install_exit_hooks(java_home_c.as_ptr()) };
+    status(format!("Exit hooks installed ({patched_slots} GOT/PLT slots patched)"));
+
     let log_path = work_dir.join("jvm-output.log");
     let log_c = CString::new(log_path.to_string_lossy().into_owned())
         .map_err(|_| "log path contains NUL".to_string())?;
 
-    let args = LaunchArgs {
+    let args = Box::into_raw(Box::new(LaunchArgs {
         launch,
         argv: vec![
             CString::new("java").unwrap(),
@@ -143,25 +150,31 @@ pub fn run_jar(
             CString::new(jar_path.to_string_lossy().into_owned())
                 .map_err(|_| "jar path contains NUL".to_string())?,
         ],
-    };
+    }));
 
     status("Starting JVM (JLI_Launch)...".to_string());
     // SAFETY: log_c is a live NUL-terminated path for the call.
-    let saved_stdout = unsafe { ainocraft_redirect_stdio(log_c.as_ptr()) };
+    let redirect_rc = unsafe { ainocraft_redirect_stdio(log_c.as_ptr()) };
+    if redirect_rc != 0 {
+        status("WARN: stdio redirect failed; Java output may not be captured".to_string());
+    }
     let mut trapped: c_int = 0;
-    // SAFETY: args outlives the call; the trap returns here.
+    // SAFETY: args is heap-allocated and only dropped below when the
+    // worker thread finished normally (not detached on trapped exit).
     let exit_code = unsafe {
-        ainocraft_run_trapped(
-            launch_trampoline,
-            &args as *const LaunchArgs as *mut c_void,
-            &mut trapped,
-        )
+        ainocraft_run_trapped(launch_trampoline, args as *mut c_void, &mut trapped)
     };
-    // SAFETY: saved_stdout came from ainocraft_redirect_stdio.
-    unsafe { ainocraft_restore_stdio(saved_stdout) };
+    if redirect_rc == 0 {
+        // SAFETY: stdio was redirected above.
+        unsafe { ainocraft_restore_stdio() };
+    }
+    let trapped_exit = trapped != 0;
+    if !trapped_exit {
+        // SAFETY: worker thread was joined, so no other thread accesses args.
+        unsafe { drop(Box::from_raw(args)) };
+    }
 
     let output = std::fs::read_to_string(&log_path).unwrap_or_default();
-    let trapped_exit = trapped != 0;
     status(format!(
         "JVM finished: exit code {exit_code}{}",
         if trapped_exit {

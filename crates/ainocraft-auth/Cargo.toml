@@ -1,0 +1,13 @@
+[package]
+name = "ainocraft-auth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Microsoft device-code sign-in, Xbox Live / XSTS auth, Minecraft ownership check, and token storage"
+
+[dependencies]
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true

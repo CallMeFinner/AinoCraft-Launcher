@@ -1,0 +1,11 @@
+[package]
+name = "ainocraft-input"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Customizable touch controls and GLFW/LWJGL input mapping for AinoCraft"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

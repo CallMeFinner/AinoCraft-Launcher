@@ -19,6 +19,7 @@ use winit::event_loop::ActiveEventLoop;
 use winit::window::{Window, WindowId};
 
 use crate::bridge;
+use crate::demo::{DemoState, Tab};
 use crate::gpu::{Gpu, CLEAR_COLOR};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -89,21 +90,25 @@ pub(crate) struct App {
     proof_started: bool,
     proof_done: Arc<Mutex<bool>>,
     last_status_read: Instant,
+    demo: DemoState,
 }
 
 impl Default for App {
     fn default() -> Self {
+        let files_dir = bridge::files_dir().ok();
+        let demo = DemoState::new(files_dir.as_ref());
         Self {
             window: None,
             gpu: None,
             egui_ctx: egui::Context::default(),
             egui_state: None,
             role: Role::detect(),
-            files_dir: bridge::files_dir().ok(),
+            files_dir,
             status: StatusLog::default(),
             proof_started: false,
             proof_done: Arc::new(Mutex::new(false)),
             last_status_read: Instant::now() - Duration::from_secs(1),
+            demo,
         }
     }
 }
@@ -122,11 +127,22 @@ impl App {
             return;
         }
         self.last_status_read = Instant::now();
-        if let Some(path) = self.status_path() {
-            if let Ok(text) = std::fs::read_to_string(&path) {
-                if let Ok(mut lines) = self.status.lines.lock() {
-                    *lines = text.lines().map(str::to_string).collect();
+        if let Some(dir) = &self.files_dir {
+            let status_path = dir.join("status.log");
+            let mut combined: Vec<String> = std::fs::read_to_string(&status_path)
+                .map(|text| text.lines().map(str::to_string).collect())
+                .unwrap_or_default();
+            let has_java_lines = combined.iter().any(|line| line.contains("java> "));
+            if !has_java_lines {
+                let jvm_log_path = dir.join("jvm-output.log");
+                if let Ok(jvm_text) = std::fs::read_to_string(&jvm_log_path) {
+                    for line in jvm_text.lines() {
+                        combined.push(format!("[jvm-output] {line}"));
+                    }
                 }
+            }
+            if let Ok(mut lines) = self.status.lines.lock() {
+                *lines = combined;
             }
         }
     }
@@ -179,58 +195,85 @@ impl App {
         let mut run_clicked = false;
         let mut close_clicked = false;
 
+        let demo = &mut self.demo;
         let full_output = self.egui_ctx.run_pass(raw_input, |ctx| {
             ctx.root_ui(|root| {
                 egui::CentralPanel::default().show(root, |ui| {
-                    ui.heading("AinoCraft — Phase 0a checker");
+                    ui.heading("AinoCraft Launcher — Pure Rust Demo");
                     ui.label(format!(
                         "Process: {} · GPU: {adapter} ({backend})",
                         role.label()
                     ));
-                    ui.label("Proof: download OpenJDK 8, start JVM in-process,");
-                    ui.label("run hello.jar, trap System.exit(7).");
-                    ui.separator();
-
-                    match role {
-                        Role::Launcher => {
-                            if ui
-                                .add_sized([320.0, 56.0], egui::Button::new("▶ Run Phase 0a proof"))
-                                .clicked()
-                            {
-                                run_clicked = true;
-                            }
-                        }
-                        Role::Game => {
-                            if proof_done
-                                && ui
-                                    .add_sized(
-                                        [320.0, 56.0],
-                                        egui::Button::new("Close game process (fresh next run)"),
-                                    )
-                                    .clicked()
-                            {
-                                close_clicked = true;
-                            }
-                        }
+                    if role == Role::Launcher {
+                        demo.render_tabs(ui);
                     }
                     ui.separator();
 
-                    egui::ScrollArea::vertical()
-                        .stick_to_bottom(true)
-                        .show(ui, |ui| {
-                            for line in &lines {
-                                ui.monospace(line);
+                    let active_tab = if role == Role::Game {
+                        Tab::Phase0a
+                    } else {
+                        demo.tab
+                    };
+
+                    match active_tab {
+                        Tab::Phase0a => {
+                            ui.label("Proof: download OpenJDK 8, start JVM in-process,");
+                            ui.label("run hello.jar, trap System.exit(7).");
+                            ui.separator();
+
+                            match role {
+                                Role::Launcher => {
+                                    if ui
+                                        .add_sized(
+                                            [320.0, 56.0],
+                                            egui::Button::new("▶ Run Phase 0a proof"),
+                                        )
+                                        .clicked()
+                                    {
+                                        run_clicked = true;
+                                    }
+                                }
+                                Role::Game => {
+                                    if proof_done
+                                        && ui
+                                            .add_sized(
+                                                [320.0, 56.0],
+                                                egui::Button::new(
+                                                    "Close game process (fresh next run)",
+                                                ),
+                                            )
+                                            .clicked()
+                                    {
+                                        close_clicked = true;
+                                    }
+                                }
                             }
-                        });
+                            ui.separator();
+
+                            egui::ScrollArea::vertical()
+                                .stick_to_bottom(true)
+                                .show(ui, |ui| {
+                                    for line in &lines {
+                                        ui.monospace(line);
+                                    }
+                                });
+                        }
+                        Tab::Versions => demo.render_versions(ui),
+                        Tab::Account => demo.render_account(ui, files_dir.as_ref()),
+                        Tab::TouchDemo => demo.render_touch_demo(ui),
+                    }
                 });
             });
         });
 
         if run_clicked {
-            // Clear the previous run's status so this run's lines
-            // are unambiguous in a screenshot.
+            // Clear the previous run's status and JVM output so this
+            // run's lines are unambiguous in a screenshot.
             if let Some(path) = &status_path {
                 let _ = std::fs::write(path, "");
+            }
+            if let Some(dir) = &files_dir {
+                let _ = std::fs::remove_file(dir.join("jvm-output.log"));
             }
             if let Ok(mut lines) = self.status.lines.lock() {
                 lines.clear();

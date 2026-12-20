@@ -1,0 +1,14 @@
+[package]
+name = "ainocraft-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Mojang manifest parsing, SHA-1 verified downloads, instance layout, and JVM launch argument builder"
+
+[dependencies]
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+ureq.workspace = true

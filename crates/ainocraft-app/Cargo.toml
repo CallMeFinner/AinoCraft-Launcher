@@ -11,6 +11,9 @@ description = "AinoCraft Launcher Android app (pure Rust core, NativeActivity)"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+ainocraft-core.workspace = true
+ainocraft-auth.workspace = true
+ainocraft-input.workspace = true
 ainocraft-runtime.workspace = true
 wgpu.workspace = true
 winit.workspace = true
