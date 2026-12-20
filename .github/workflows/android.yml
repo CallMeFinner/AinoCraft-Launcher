@@ -1,0 +1,116 @@
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "LICENSE", "NOTICE.md"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  NDK_VERSION: 27.2.12479018
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          components: rustfmt, clippy
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-checks-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-checks-
+
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  build:
+    name: APK · arm64
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # No setup-android action: the runner image already ships
+      # the Android SDK. Install the exact packages we pin.
+      - name: Install Android packages
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          echo "SDK root: $SDK_ROOT"
+          rm -rf "$SDK_ROOT/tools"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          targets: aarch64-linux-android
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-android-arm64-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-android-arm64-
+
+      - run: cargo install cargo-ndk --locked
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build Rust library (release, debug-signed APK)
+        run: |
+          cargo ndk -t arm64-v8a \
+            -o android/app/src/main/jniLibs \
+            build -p ainocraft-app --release
+
+      - name: Package APK (compiles hello.jar asset)
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Verify APK
+        run: |
+          set -euo pipefail
+          cp android/app/build/outputs/apk/debug/app-debug.apk AinoCraft-arm64-debug.apk
+          unzip -l AinoCraft-arm64-debug.apk | grep -E "lib/.*\.so|assets/hello.jar"
+          unzip -l AinoCraft-arm64-debug.apk | grep -q "lib/arm64-v8a/libainocraft_app.so"
+          unzip -l AinoCraft-arm64-debug.apk | grep -q "assets/hello.jar"
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify AinoCraft-arm64-debug.apk
+          ls -lh AinoCraft-arm64-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AinoCraft-arm64-debug
+          path: AinoCraft-arm64-debug.apk
+          if-no-files-found: error
