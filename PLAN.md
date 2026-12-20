@@ -84,6 +84,27 @@ make an APK. No launcher logic lives outside Rust.
 6. **Later.** Fabric/Forge mods, modpacks, server list, skins,
    controller/keyboard-mouse, Tagalog language.
 
+## Version support goal: all versions, in waves
+
+Yes — the end goal is every Java Edition version in the picker,
+downloaded from Mojang's version manifest. It cannot all land at
+once, because each era of the game needs a different Java runtime
+and library set. Support expands in waves, each wave device-tested:
+
+1. **1.16.5 first** (Java 8) — light on low-end phones.
+2. **1.13–1.16.4 + 1.17–1.20.4** (Java 8/16/17, LWJGL 3 era).
+3. **1.20.5 and newer** (Java 21+, heavier; per-device renderer
+   choice matters most here).
+4. **1.12.2 and older, Alpha/Beta** (LWJGL 2 era — needs its own
+   compatibility shim; license-clean replacement required, since
+   the known shim's license is unclear).
+5. **Snapshots** — same pipeline as releases, shown only when the
+   user turns them on.
+
+The version picker only lists a version as playable once its wave
+has passed on the A3x; unsupported versions are shown as coming,
+never as broken buttons.
+
 ## Rules
 
 - Own Microsoft account that owns Minecraft: Java Edition, always.
