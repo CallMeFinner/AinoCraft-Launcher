@@ -86,7 +86,9 @@ fn post_json(url: &str, payload: &serde_json::Value) -> Result<String, String> {
         .set("Accept", "application/json")
         .send_string(&body)
     {
-        Ok(resp) => resp.into_string().map_err(|e| format!("read response: {e}")),
+        Ok(resp) => resp
+            .into_string()
+            .map_err(|e| format!("read response: {e}")),
         Err(ureq::Error::Status(code, resp)) => {
             let text = resp.into_string().unwrap_or_default();
             if url == XSTS_AUTH_URL {

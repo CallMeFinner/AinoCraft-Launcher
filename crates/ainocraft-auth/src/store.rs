@@ -35,8 +35,7 @@ impl AccountStore {
         }
         let text =
             serde_json::to_string_pretty(session).map_err(|e| format!("encode session: {e}"))?;
-        std::fs::write(&self.path, text)
-            .map_err(|e| format!("write {}: {e}", self.path.display()))
+        std::fs::write(&self.path, text).map_err(|e| format!("write {}: {e}", self.path.display()))
     }
 
     pub fn clear(&self) -> Result<(), String> {

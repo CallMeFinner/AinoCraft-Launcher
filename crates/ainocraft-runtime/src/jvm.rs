@@ -135,7 +135,9 @@ pub fn run_jar(
         .map_err(|_| "JAVA_HOME contains NUL".to_string())?;
     // SAFETY: java_home_c is a live NUL-terminated path prefix.
     let patched_slots = unsafe { ainocraft_install_exit_hooks(java_home_c.as_ptr()) };
-    status(format!("Exit hooks installed ({patched_slots} GOT/PLT slots patched)"));
+    status(format!(
+        "Exit hooks installed ({patched_slots} GOT/PLT slots patched)"
+    ));
 
     let log_path = work_dir.join("jvm-output.log");
     let log_c = CString::new(log_path.to_string_lossy().into_owned())
@@ -161,9 +163,8 @@ pub fn run_jar(
     let mut trapped: c_int = 0;
     // SAFETY: args is heap-allocated and only dropped below when the
     // worker thread finished normally (not detached on trapped exit).
-    let exit_code = unsafe {
-        ainocraft_run_trapped(launch_trampoline, args as *mut c_void, &mut trapped)
-    };
+    let exit_code =
+        unsafe { ainocraft_run_trapped(launch_trampoline, args as *mut c_void, &mut trapped) };
     if redirect_rc == 0 {
         // SAFETY: stdio was redirected above.
         unsafe { ainocraft_restore_stdio() };

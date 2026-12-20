@@ -48,10 +48,13 @@ impl DemoState {
             selected_version: "1.16.5".to_string(),
             renderer: RendererBackend::Auto,
             manifest: Arc::new(Mutex::new(None)),
-            manifest_status: Arc::new(Mutex::new("Tap 'Fetch Mojang Manifest' to load versions.".to_string())),
+            manifest_status: Arc::new(Mutex::new(
+                "Tap 'Fetch Mojang Manifest' to load versions.".to_string(),
+            )),
             manifest_loading: Arc::new(Mutex::new(false)),
             account_session,
-            account_status: "Not signed in (Microsoft device-code flow, no password stored).".to_string(),
+            account_status: "Not signed in (Microsoft device-code flow, no password stored)."
+                .to_string(),
             touch_state: TouchInputState::new(TouchLayout::default_minecraft()),
             last_events: Vec::new(),
             pointer_active: false,
@@ -69,7 +72,10 @@ impl DemoState {
 
     pub fn render_versions(&mut self, ui: &mut egui::Ui) {
         ui.heading("Versions & Launch Plan");
-        let loading = *self.manifest_loading.lock().unwrap_or_else(|e| e.into_inner());
+        let loading = *self
+            .manifest_loading
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let status = self
             .manifest_status
             .lock()
@@ -234,7 +240,10 @@ impl DemoState {
             } else {
                 egui::Color32::from_rgba_unmultiplied(230, 235, 245, 70)
             };
-            let stroke = egui::Stroke::new(1.5, egui::Color32::from_rgba_unmultiplied(255, 255, 255, 150));
+            let stroke = egui::Stroke::new(
+                1.5,
+                egui::Color32::from_rgba_unmultiplied(255, 255, 255, 150),
+            );
 
             match ctrl.shape {
                 ControlShape::Circle => {

@@ -198,13 +198,25 @@ mod tests {
     #[test]
     fn button_and_joystick_emit_events() {
         let mut state = TouchInputState::new(TouchLayout::default_minecraft());
-        let jump = state.layout.controls.iter().find(|c| c.id == "jump").unwrap().clone();
+        let jump = state
+            .layout
+            .controls
+            .iter()
+            .find(|c| c.id == "jump")
+            .unwrap()
+            .clone();
         let down = state.pointer_down(1, jump.cx, jump.cy);
         assert_eq!(down, vec![InputEvent::KeyDown(GlfwKey::Space)]);
         let up = state.pointer_up(1);
         assert_eq!(up, vec![InputEvent::KeyUp(GlfwKey::Space)]);
 
-        let stick = state.layout.controls.iter().find(|c| c.id == "move").unwrap().clone();
+        let stick = state
+            .layout
+            .controls
+            .iter()
+            .find(|c| c.id == "move")
+            .unwrap()
+            .clone();
         let _ = state.pointer_down(2, stick.cx, stick.cy);
         let moved = state.pointer_move(2, stick.cx, stick.cy - stick.ry * 0.8);
         assert_eq!(moved, vec![InputEvent::KeyDown(GlfwKey::W)]);

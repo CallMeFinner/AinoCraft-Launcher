@@ -12,7 +12,7 @@ pub use device_code::{
     MicrosoftToken, TokenPollResult, DEFAULT_SCOPE, MICROSOFT_CLIENT_ID_ENV,
 };
 pub use minecraft::{
-    auth_xbl, auth_xsts, check_ownership, complete_minecraft_login, fetch_profile,
-    login_minecraft, xsts_error_message, MinecraftProfile, XblToken, XstsToken,
+    auth_xbl, auth_xsts, check_ownership, complete_minecraft_login, fetch_profile, login_minecraft,
+    xsts_error_message, MinecraftProfile, XblToken, XstsToken,
 };
 pub use store::{AccountSession, AccountStore};

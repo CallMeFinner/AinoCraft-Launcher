@@ -123,15 +123,24 @@ pub fn build_launch_command(
     let mut vars = HashMap::new();
     vars.insert("auth_player_name", config.player_name.clone());
     vars.insert("version_name", details.id.clone());
-    vars.insert("game_directory", layout.game_dir.to_string_lossy().into_owned());
-    vars.insert("assets_root", layout.assets_dir.to_string_lossy().into_owned());
+    vars.insert(
+        "game_directory",
+        layout.game_dir.to_string_lossy().into_owned(),
+    );
+    vars.insert(
+        "assets_root",
+        layout.assets_dir.to_string_lossy().into_owned(),
+    );
     vars.insert("assets_index_name", details.asset_index.id.clone());
     vars.insert("auth_uuid", config.player_uuid.clone());
     vars.insert("auth_access_token", config.access_token.clone());
     vars.insert("user_type", config.user_type.clone());
     vars.insert(
         "version_type",
-        details.kind.clone().unwrap_or_else(|| "release".to_string()),
+        details
+            .kind
+            .clone()
+            .unwrap_or_else(|| "release".to_string()),
     );
     vars.insert(
         "natives_directory",

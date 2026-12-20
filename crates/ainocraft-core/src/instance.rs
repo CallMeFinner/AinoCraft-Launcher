@@ -82,7 +82,9 @@ mod tests {
     #[test]
     fn layout_paths_are_consistent() {
         let layout = InstanceLayout::new(Path::new("/data/ainocraft"), "1.16.5");
-        assert!(layout.client_jar_path().ends_with("versions/1.16.5/1.16.5.jar"));
+        assert!(layout
+            .client_jar_path()
+            .ends_with("versions/1.16.5/1.16.5.jar"));
         assert!(layout
             .asset_index_path("1.16")
             .ends_with("assets/indexes/1.16.json"));

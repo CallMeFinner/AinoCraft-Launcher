@@ -136,16 +136,8 @@ pub fn rules_allow(rules: &[Rule], os_name: &str, os_arch: &str) -> bool {
         let os_matches = match &rule.os {
             None => true,
             Some(os) => {
-                let name_ok = os
-                    .name
-                    .as_deref()
-                    .map(|n| n == os_name)
-                    .unwrap_or(true);
-                let arch_ok = os
-                    .arch
-                    .as_deref()
-                    .map(|a| a == os_arch)
-                    .unwrap_or(true);
+                let name_ok = os.name.as_deref().map(|n| n == os_name).unwrap_or(true);
+                let arch_ok = os.arch.as_deref().map(|a| a == os_arch).unwrap_or(true);
                 name_ok && arch_ok
             }
         };
