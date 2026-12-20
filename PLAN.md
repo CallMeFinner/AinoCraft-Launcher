@@ -70,11 +70,12 @@ make an APK. No launcher logic lives outside Rust.
 2. **Account + download.** Microsoft sign-in, ownership check,
    version list from Mojang's manifest, game files downloaded from
    Mojang's servers and verified.
-3. **First launch.** One vanilla version boots to the title screen
-   on the A3x. Which version first is kaizen's decision. Note from
-   research: 1.16.5 (Java 8) drags in legacy paths (unpack200,
-   old LWJGL), so a Java 17+ version such as 1.20.1 is materially
-   cheaper to support first, even though the game itself is heavier.
+3. **First launch.** Vanilla **1.16.5** boots to the title screen
+   on the A3x — kaizen's decision 2026-12-20, chosen because it is
+   light on low-end phones, knowing the trade-off from research:
+   Java 8 drags in legacy paths (unpack200, old LWJGL) that a
+   Java 17+ version would avoid. Newer versions come after 1.16.5
+   is playable.
 4. **Playable.** Graphics translation tuned for Adreno 610,
    touch controls, performance presets (Low/Balanced/High),
    measured FPS on device, one change at a time.
