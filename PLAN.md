@@ -92,7 +92,12 @@ make an APK. No launcher logic lives outside Rust.
    the GPU through Zink translation, not as the game's own
    renderer. Auto probes the device and picks; the A3x default is
    decided by measured FPS and stability on device, not assumed.
-   A crash on one renderer falls back to the other.
+   A crash on one renderer falls back to the other. The native
+   libraries (LWJGL, OpenAL, FreeType, GL4ES) ship as a
+   downloadable, SHA-256-pinned native pack, the same pattern as
+   the Java runtime, so the APK stays small; Zink is an optional
+   second pack. GLFW has no native library on Android: window and
+   input are our own stub jar plus bridge callbacks.
 5. **Release.** Signed APK on GitHub Releases, honest device
    requirements, account-ownership rule up front.
 6. **Later.** Fabric/Forge mods, modpacks, server list, skins,

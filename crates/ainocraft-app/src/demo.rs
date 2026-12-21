@@ -72,10 +72,10 @@ pub(crate) fn missing_native_libs(
     renderer: RendererBackend,
 ) -> Vec<&'static str> {
     let layout = InstanceLayout::new(files_dir, version_id);
-    let mut missing: Vec<&'static str> = ["liblwjgl.so", "libglfw.so", "libopenal.so"]
-        .into_iter()
-        .filter(|name| !layout.natives_dir.join(name).is_file())
-        .collect();
+    // GLFW has no native library on Android; the window/input side
+    // is our stub jar plus bridge callbacks. The pack list lives in
+    // ainocraft-core so the verifier and this check cannot drift.
+    let mut missing = ainocraft_core::missing_required_libs(&layout.natives_dir);
     // A missing Zink library is not blocking when the GL4ES
     // fallback library is present; report the primary name only
     // when no renderer in the load order can run.

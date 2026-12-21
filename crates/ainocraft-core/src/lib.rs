@@ -9,6 +9,7 @@ pub mod download;
 pub mod instance;
 pub mod launch;
 pub mod manifest;
+pub mod native_pack;
 pub mod version;
 
 pub use assets::{asset_object_url, AssetIndex, AssetObject};
@@ -24,6 +25,10 @@ pub use launch::{
 pub use manifest::{
     fetch_manifest, java_major_for_version, support_wave, LatestVersions, SupportWave,
     VersionEntry, VersionManifest, VersionType, VERSION_MANIFEST_URL,
+};
+pub use native_pack::{
+    missing_required_libs, NativePackError, NativePackFile, NativePackManifest,
+    REQUIRED_NATIVE_LIBS,
 };
 pub use version::{
     fetch_version_details, rules_allow, ArgumentEntry, Arguments, Artifact, AssetIndexRef,
