@@ -27,8 +27,8 @@ pub use manifest::{
     VersionEntry, VersionManifest, VersionType, VERSION_MANIFEST_URL,
 };
 pub use native_pack::{
-    missing_required_libs, NativePackError, NativePackFile, NativePackManifest,
-    REQUIRED_NATIVE_LIBS,
+    missing_required_libs, NativePackDownload, NativePackError, NativePackFile, NativePackManifest,
+    NATIVE_PACK_DOWNLOAD, REQUIRED_NATIVE_LIBS,
 };
 pub use version::{
     fetch_version_details, rules_allow, ArgumentEntry, Arguments, Artifact, AssetIndexRef,

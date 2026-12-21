@@ -20,7 +20,8 @@ pub fn download_verified(
     status: StatusFn,
 ) -> Result<(), String> {
     status(format!(
-        "Downloading Java runtime ({:.1} MB)...",
+        "Downloading {} ({:.1} MB)...",
+        pack.label,
         pack.size_bytes as f64 / 1_000_000.0
     ));
 
@@ -52,7 +53,7 @@ pub fn download_verified(
         let percent = done.saturating_mul(100) / pack.size_bytes.max(1);
         if percent != last_percent && percent.is_multiple_of(5) {
             last_percent = percent;
-            status(format!("Downloading Java runtime... {percent}%"));
+            status(format!("Downloading {}... {percent}%", pack.label));
         }
     }
     file.flush()

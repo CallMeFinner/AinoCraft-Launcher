@@ -11,8 +11,13 @@ use crate::StatusFn;
 
 /// Extract `archive` (tar.xz) into `destination`, replacing any
 /// previous partial extraction.
-pub fn extract_tar_xz(archive: &Path, destination: &Path, status: StatusFn) -> Result<(), String> {
-    status("Extracting Java runtime...".to_string());
+pub fn extract_tar_xz(
+    archive: &Path,
+    destination: &Path,
+    label: &str,
+    status: StatusFn,
+) -> Result<(), String> {
+    status(format!("Extracting {label}..."));
 
     if destination.exists() {
         std::fs::remove_dir_all(destination)
@@ -44,7 +49,7 @@ pub fn extract_tar_xz(archive: &Path, destination: &Path, status: StatusFn) -> R
             .map_err(|e| format!("extract {}: {e}", path.display()))?;
         count += 1;
         if count.is_multiple_of(500) {
-            status(format!("Extracting Java runtime... {count} files"));
+            status(format!("Extracting {label}... {count} files"));
         }
     }
     status(format!("Extracted {count} files"));

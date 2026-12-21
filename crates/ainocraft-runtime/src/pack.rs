@@ -13,6 +13,7 @@
 
 /// One downloadable runtime archive, pinned by checksum.
 pub struct RuntimePack {
+    pub label: &'static str,
     pub url: &'static str,
     pub file_name: &'static str,
     pub sha256_hex: &'static str,
@@ -21,6 +22,7 @@ pub struct RuntimePack {
 
 /// OpenJDK 8, Android ARM64 — the runtime Minecraft 1.16.5 needs.
 pub const RUNTIME_PACK: RuntimePack = RuntimePack {
+    label: "Java runtime",
     url: "https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download_jre8/jre8-android-arm64.tar.xz",
     file_name: "jre8-android-arm64.tar.xz",
     sha256_hex: "9a59124d9791957d55c68be664ab76831f336cf2e1e1cd4414220c6fdbf0e06d",

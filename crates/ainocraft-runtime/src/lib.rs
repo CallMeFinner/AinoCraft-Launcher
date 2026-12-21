@@ -12,9 +12,11 @@
 mod download;
 mod extract;
 mod jvm;
+mod native_pack;
 mod pack;
 
 pub use jvm::{run_argv, run_jar, JvmRun};
+pub use native_pack::{ensure_native_pack, NativePackInstall, DEVICE_ABI};
 pub use pack::RUNTIME_PACK;
 
 use std::path::{Path, PathBuf};
@@ -64,7 +66,7 @@ pub fn ensure_runtime(base_dir: &Path, status: StatusFn) -> Result<RuntimeInstal
     let archive = base_dir.join(RUNTIME_PACK.file_name);
 
     download::download_verified(&RUNTIME_PACK, &archive, status)?;
-    extract::extract_tar_xz(&archive, &java_home, status)?;
+    extract::extract_tar_xz(&archive, &java_home, "Java runtime", status)?;
 
     // Only mark verified after extraction produced the key library;
     // a killed extract must not look like a good install next run.

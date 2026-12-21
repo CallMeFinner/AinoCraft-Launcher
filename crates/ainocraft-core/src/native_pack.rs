@@ -24,6 +24,32 @@ pub const REQUIRED_NATIVE_LIBS: [&str; 5] = [
     "libfreetype.so",
 ];
 
+/// Where the native pack archive is downloaded from, pinned by
+/// checksum. The checksum/size stay empty until the first pack
+/// release is published; the app must say so instead of guessing.
+pub struct NativePackDownload {
+    pub url: &'static str,
+    pub file_name: &'static str,
+    pub sha256_hex: &'static str,
+    pub size_bytes: u64,
+}
+
+impl NativePackDownload {
+    pub fn is_published(&self) -> bool {
+        self.sha256_hex.len() == 64 && self.size_bytes > 0
+    }
+}
+
+/// Native pack v1 (GL4ES renderer), arm64. Publish the archive
+/// from scripts/assemble-native-pack.sh as this release asset,
+/// then pin its SHA-256 + size here in the same commit.
+pub const NATIVE_PACK_DOWNLOAD: NativePackDownload = NativePackDownload {
+    url: "https://github.com/CallMeFinner/AinoCraft-Launcher/releases/download/native-pack-v1/ainocraft-native-pack-arm64-v8a.tar.xz",
+    file_name: "ainocraft-native-pack-arm64-v8a.tar.xz",
+    sha256_hex: "",
+    size_bytes: 0,
+};
+
 /// One file inside the native pack, pinned by SHA-256.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NativePackFile {

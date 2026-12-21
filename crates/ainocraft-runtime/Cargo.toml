@@ -7,6 +7,7 @@ repository.workspace = true
 description = "Java runtime download, verification, extraction, and in-process JVM launch for AinoCraft"
 
 [dependencies]
+ainocraft-core.workspace = true
 log.workspace = true
 libloading.workspace = true
 ureq.workspace = true

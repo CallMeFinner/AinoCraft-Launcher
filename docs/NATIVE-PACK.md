@@ -50,6 +50,20 @@ files, pure Java) compiles on JDK 8 and passes a smoke test
 (init, window, key/cursor callbacks, framebuffer size,
 video mode, swap, close).
 
+## Pack assembly + download
+
+`scripts/assemble-native-pack.sh` collects the built libraries
+and stub jar, writes `manifest.json` (version, ABI, per-file
+SHA-256 + size, notices), and packs a flat tar.xz. Local proof
+2026-12-21: 11 files, archive 1,523,784 bytes. Publish it as
+release asset `native-pack-v1/ainocraft-native-pack-arm64-v8a.tar.xz`,
+then pin SHA-256 + size in `NATIVE_PACK_DOWNLOAD`
+(`crates/ainocraft-core/src/native_pack.rs`) in the same commit.
+App side: `ensure_native_pack` in ainocraft-runtime reuses a
+verified install, otherwise downloads (checksum-pinned),
+extracts, and verifies every file against the manifest. Until
+the pin is filled it fails with a clear "not published" error.
+
 ## CI step (paste into `.github/workflows/android.yml`)
 
 The GitHub connection cannot edit workflow files, so this step is
