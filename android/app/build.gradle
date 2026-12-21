@@ -91,8 +91,34 @@ tasks.register("generateLauncherIcon") {
     }
 }
 
+// Compile the triangle test (Phase 3 gate) into assets/triangle.jar.
+// It compiles against our GLFW stub sources; at runtime the stub
+// jar from the native pack provides those classes.
+tasks.register("compileTriangleJar", Exec) {
+    def stubSrc = file("../../java/glfw-stub/src")
+    def triSrc = file("../../java/triangle-test")
+    def compileOnly = file("../../java/glfw-stub/compile-only")
+    def classesDir = layout.buildDirectory.dir("triangle-classes")
+    def asset = file("src/main/assets/triangle.jar")
+    inputs.dir stubSrc
+    inputs.dir triSrc
+    inputs.dir compileOnly
+    outputs.file asset
+    doFirst {
+        classesDir.get().asFile.mkdirs()
+        asset.parentFile.mkdirs()
+    }
+    commandLine "sh", "-c",
+            "javac --release 8 -d ${classesDir.get().asFile} " +
+            "\$(find ${stubSrc} ${triSrc} ${compileOnly} -name '*.java') " +
+            "&& jar --create --file ${asset} " +
+            "--main-class com.ainsoft.ainocraft.triangle.Triangle " +
+            "-C ${classesDir.get().asFile} com/ainsoft/ainocraft/triangle " +
+            "-C ${classesDir.get().asFile} org/lwjgl/PointerBuffer.class"
+}
+
 tasks.named("preBuild") {
-    dependsOn "compileHelloJar", "generateLauncherIcon"
+    dependsOn "compileHelloJar", "compileTriangleJar", "generateLauncherIcon"
 }
 
 // merge<Variant>Assets reads src/main/assets, which contains the
@@ -100,7 +126,7 @@ tasks.named("preBuild") {
 // fails the build unless that read declares its producer, and the
 // preBuild anchor alone does not create that edge.
 tasks.matching { it.name ==~ /merge.+Assets/ }.configureEach {
-    dependsOn "compileHelloJar"
+    dependsOn "compileHelloJar", "compileTriangleJar"
 }
 
 // Same implicit-dependency edge for resources: merge<Variant>Resources

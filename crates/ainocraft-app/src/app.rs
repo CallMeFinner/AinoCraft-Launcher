@@ -201,6 +201,7 @@ impl App {
         let adapter = gpu.adapter_name.clone();
         let mut run_clicked = false;
         let mut play_clicked = false;
+        let mut triangle_clicked = false;
         let mut close_clicked = false;
 
         self.demo.sync_auth_result();
@@ -248,6 +249,15 @@ impl App {
                                             .clicked()
                                         {
                                             run_clicked = true;
+                                        }
+                                        if ui
+                                            .add_sized(
+                                                [200.0, 50.0],
+                                                egui::Button::new("▶ Triangle test"),
+                                            )
+                                            .clicked()
+                                        {
+                                            triangle_clicked = true;
                                         }
                                         let can_play = installed && signed_in;
                                         if ui
@@ -311,7 +321,7 @@ impl App {
             });
         });
 
-        if run_clicked || play_clicked {
+        if run_clicked || play_clicked || triangle_clicked {
             // Clear the previous run's status and JVM output so this
             // run's lines are unambiguous in a screenshot.
             if let Some(path) = &status_path {
@@ -319,7 +329,9 @@ impl App {
             }
             if let Some(dir) = &files_dir {
                 let _ = std::fs::remove_file(dir.join("jvm-output.log"));
-                let request = if play_clicked {
+                let request = if triangle_clicked {
+                    LaunchRequest::triangle()
+                } else if play_clicked {
                     LaunchRequest::minecraft(
                         self.demo.selected_version.clone(),
                         self.demo.max_memory_mb,
@@ -343,7 +355,9 @@ impl App {
                 Ok(()) => self.status.push(
                     self.role,
                     files_dir.as_ref(),
-                    if play_clicked {
+                    if triangle_clicked {
+                        "Started :game process (triangle test)...".to_string()
+                    } else if play_clicked {
                         format!(
                             "Started :game process for Minecraft {}...",
                             self.demo.selected_version
@@ -440,6 +454,7 @@ fn run_proof(files_dir: &PathBuf, status: &StatusLog) {
     let request = LaunchRequest::load(files_dir);
     match request.action {
         LaunchMode::Phase0a => run_phase0a_proof(files_dir, status),
+        LaunchMode::Triangle => run_triangle_test(files_dir, status),
         LaunchMode::Minecraft {
             version_id,
             max_memory_mb,
@@ -572,20 +587,19 @@ fn run_minecraft_launch(
 }
 
 /// The Phase 0a proof itself, run on the game-process worker thread.
-fn run_phase0a_proof(files_dir: &PathBuf, status: &StatusLog) {
+/// Phase 3 gate: triangle through GLFW stub + GL4ES + EGL swap.
+fn run_triangle_test(files_dir: &PathBuf, status: &StatusLog) {
     let role = Role::Game;
     let mut report = |line: String| status.push(role, Some(files_dir), line);
+    report("Triangle test started in :game process".to_string());
 
-    report("Phase 0a proof started in :game process".to_string());
-
-    match ainocraft_runtime::ensure_native_pack(files_dir, &mut report) {
-        Ok(pack) => report(format!(
-            "Native pack v{} at {}",
-            pack.pack_version,
-            pack.natives_dir.display()
-        )),
-        Err(error) => report(format!("Native pack: {error}")),
-    }
+    let pack = match ainocraft_runtime::ensure_native_pack(files_dir, &mut report) {
+        Ok(pack) => pack,
+        Err(error) => {
+            report(format!("BLOCKED: native pack: {error}"));
+            return;
+        }
+    };
     match egl_bridge::init_egl() {
         Ok(info) => report(info),
         Err(error) => {
@@ -593,6 +607,82 @@ fn run_phase0a_proof(files_dir: &PathBuf, status: &StatusLog) {
             return;
         }
     }
+    let install = match ainocraft_runtime::ensure_runtime(files_dir, &mut report) {
+        Ok(install) => install,
+        Err(error) => {
+            report(format!("FAIL: runtime install: {error}"));
+            return;
+        }
+    };
+    let jar_path = files_dir.join("triangle.jar");
+    match bridge::read_asset("triangle.jar") {
+        Ok(bytes) => {
+            if let Err(error) = std::fs::write(&jar_path, &bytes) {
+                report(format!("FAIL: write triangle.jar: {error}"));
+                return;
+            }
+            report(format!("triangle.jar ready ({} bytes)", bytes.len()));
+        }
+        Err(error) => {
+            report(format!("FAIL: read triangle.jar asset: {error}"));
+            return;
+        }
+    }
+    let (width, height) = egl_bridge::window_size();
+    let bridge_lib = app_library_path().unwrap_or_default();
+    let classpath = format!(
+        "{}:{}",
+        jar_path.display(),
+        pack.natives_dir.join("ainocraft-glfw-stub.jar").display()
+    );
+    let argv = vec![
+        "java".to_string(),
+        "-Djava.awt.headless=true".to_string(),
+        format!("-Dainocraft.nativesDir={}", pack.natives_dir.display()),
+        format!("-Dainocraft.windowWidth={}", width.max(1)),
+        format!("-Dainocraft.windowHeight={}", height.max(1)),
+        format!("-Dainocraft.bridgeLib={bridge_lib}"),
+        "-cp".to_string(),
+        classpath,
+        "com.ainsoft.ainocraft.triangle.Triangle".to_string(),
+    ];
+    match ainocraft_runtime::run_argv(&install.java_home, &argv, files_dir, &mut report) {
+        Ok(run) => {
+            for line in run.output.lines() {
+                report(format!("java> {line}"));
+            }
+            if run.output.contains("AINOCRAFT-TRIANGLE-OK") && run.exit_code == 7 {
+                report("RESULT: PASS — triangle drawn, exit code 7 trapped".to_string());
+            } else {
+                report(format!(
+                    "RESULT: FAIL — exit_code={}, trapped={}",
+                    run.exit_code, run.trapped_exit
+                ));
+            }
+        }
+        Err(error) => report(format!("FAIL: JVM run: {error}")),
+    }
+}
+
+/// Path of this app's own .so, for the stub jar to load the EGL
+/// swap + triangle JNI entries into the OpenJDK JVM.
+fn app_library_path() -> Option<String> {
+    let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
+    for line in maps.lines() {
+        if line.contains("libainocraft_app.so") {
+            if let Some(path) = line.split_whitespace().last() {
+                return Some(path.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn run_phase0a_proof(files_dir: &PathBuf, status: &StatusLog) {
+    let role = Role::Game;
+    let mut report = |line: String| status.push(role, Some(files_dir), line);
+
+    report("Phase 0a proof started in :game process".to_string());
 
     let install = match ainocraft_runtime::ensure_runtime(files_dir, &mut report) {
         Ok(install) => install,

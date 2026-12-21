@@ -97,6 +97,7 @@ impl RendererBackend {
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum LaunchMode {
     Phase0a,
+    Triangle,
     Minecraft {
         version_id: String,
         max_memory_mb: u32,
@@ -113,6 +114,12 @@ pub struct LaunchRequest {
 impl LaunchRequest {
     pub fn file_path(app_files_dir: &Path) -> PathBuf {
         app_files_dir.join("launch_request.json")
+    }
+
+    pub fn triangle() -> Self {
+        Self {
+            action: LaunchMode::Triangle,
+        }
     }
 
     pub fn phase0a() -> Self {

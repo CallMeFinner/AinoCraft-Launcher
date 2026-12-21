@@ -77,6 +77,20 @@ Android target compile-checked locally; device triangle test
 pending. Known gap: checker wgpu UI still owns the surface
 until launch; hand-off ordering needs the device test.
 
+## Triangle test (Phase 3 gate)
+
+Launcher button "Triangle test" starts :game in Triangle mode:
+ensure native pack, init EGL, ensure Java runtime, run
+`triangle.jar` (built by Gradle from `java/triangle-test/`)
+with the stub jar on the classpath. Triangle loads all pack
+libraries, creates the stub window, draws 300 frames of a
+colored triangle through GL4ES (JNI draw in egl_bridge.rs),
+swaps via the stub, prints `AINOCRAFT-TRIANGLE-OK frames=300
+fps=N`, exits 7. PASS line in the checker log + visible
+triangle on the A3x is the gate. Blocked until the pack
+release is published or a verified pack is sideloaded into
+app storage `native-pack/`.
+
 ## CI step (paste into `.github/workflows/android.yml`)
 
 The GitHub connection cannot edit workflow files, so this step is

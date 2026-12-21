@@ -304,3 +304,123 @@ mod android {
         }
     }
 }
+
+/// Triangle test GL state: GL4ES library + resolved entry points.
+#[cfg(target_os = "android")]
+mod triangle {
+    use std::ffi::{c_float, c_int, c_uint};
+    use std::sync::Mutex;
+
+    pub struct Gl {
+        _library: libloading::Library,
+        viewport: unsafe extern "C" fn(c_int, c_int, c_int, c_int),
+        clear_color: unsafe extern "C" fn(c_float, c_float, c_float, c_float),
+        clear: unsafe extern "C" fn(c_uint),
+        begin: unsafe extern "C" fn(c_uint),
+        end: unsafe extern "C" fn(),
+        color3f: unsafe extern "C" fn(c_float, c_float, c_float),
+        vertex2f: unsafe extern "C" fn(c_float, c_float),
+    }
+
+    // SAFETY: only used under the mutex on the game thread.
+    unsafe impl Send for Gl {}
+
+    pub static GL: Mutex<Option<Gl>> = Mutex::new(None);
+
+    const GL_TRIANGLES: c_uint = 0x0004;
+    const GL_COLOR_BUFFER_BIT: c_uint = 0x4000;
+    const GL_DEPTH_BUFFER_BIT: c_uint = 0x0100;
+
+    pub fn init(gl4es_path: &str) -> bool {
+        // SAFETY: path comes from the verified native pack.
+        let library = match unsafe { libloading::Library::new(gl4es_path) } {
+            Ok(library) => library,
+            Err(_) => return false,
+        };
+        // SAFETY: GL4ES exports the desktop GL entry points.
+        unsafe {
+            macro_rules! sym {
+                ($name:literal) => {
+                    match library.get(concat!($name, "\0").as_bytes()) {
+                        Ok(symbol) => *symbol,
+                        Err(_) => return false,
+                    }
+                };
+            }
+            let gl = Gl {
+                viewport: sym!("glViewport"),
+                clear_color: sym!("glClearColor"),
+                clear: sym!("glClear"),
+                begin: sym!("glBegin"),
+                end: sym!("glEnd"),
+                color3f: sym!("glColor3f"),
+                vertex2f: sym!("glVertex2f"),
+                _library: library,
+            };
+            if let Ok(mut slot) = GL.lock() {
+                *slot = Some(gl);
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    pub fn draw(width: i32, height: i32) {
+        if let Ok(slot) = GL.lock() {
+            if let Some(gl) = slot.as_ref() {
+                // SAFETY: context current on this thread (init_egl
+                // ran before JVM start on the same game thread).
+                unsafe {
+                    (gl.viewport)(0, 0, width, height);
+                    (gl.clear_color)(0.05, 0.08, 0.12, 1.0);
+                    (gl.clear)(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                    (gl.begin)(GL_TRIANGLES);
+                    (gl.color3f)(1.0, 0.25, 0.25);
+                    (gl.vertex2f)(0.0, 0.7);
+                    (gl.color3f)(0.25, 1.0, 0.4);
+                    (gl.vertex2f)(-0.7, -0.6);
+                    (gl.color3f)(0.3, 0.5, 1.0);
+                    (gl.vertex2f)(0.7, -0.6);
+                    (gl.end)();
+                }
+            }
+        }
+    }
+}
+
+/// JNI: Triangle.nativeInit(String gl4esPath) -> boolean
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_ainsoft_ainocraft_triangle_Triangle_nativeInit(
+    env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    path: *mut std::ffi::c_void,
+) -> u8 {
+    // SAFETY: env/path are live JNI arguments for this call.
+    let path = unsafe {
+        let mut env = match jni::JNIEnv::from_raw(env.cast()) {
+            Ok(env) => env,
+            Err(_) => return 0,
+        };
+        let jstring = jni::objects::JString::from_raw(path.cast());
+        let owned = match env.get_string(&jstring) {
+            Ok(java_str) => java_str.to_string_lossy().into_owned(),
+            Err(_) => return 0,
+        };
+        owned
+    };
+    u8::from(triangle::init(&path))
+}
+
+/// JNI: Triangle.nativeDraw(int width, int height)
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_com_ainsoft_ainocraft_triangle_Triangle_nativeDraw(
+    _env: *mut std::ffi::c_void,
+    _class: *mut std::ffi::c_void,
+    width: i32,
+    height: i32,
+) {
+    triangle::draw(width, height);
+}
