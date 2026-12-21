@@ -45,7 +45,10 @@ Local proof on 2026-12-21: `liblwjgl.so` 373 KB unstripped with
 symbols, `liblwjgl_stb.so` 352 KB, all arm64 ELF. OpenAL Soft 1.24.3 (OpenSL backend, 1.6 MB stripped) and
 FreeType 2.13.3 (755 KB stripped) also built locally on
 2026-12-21 via `scripts/build-openal-freetype.sh`; device load
-test is pending.
+test is pending. Our GLFW stub jar (`java/glfw-stub/`, 44
+files, pure Java) compiles on JDK 8 and passes a smoke test
+(init, window, key/cursor callbacks, framebuffer size,
+video mode, swap, close).
 
 ## CI step (paste into `.github/workflows/android.yml`)
 
