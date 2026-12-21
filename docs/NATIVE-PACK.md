@@ -11,8 +11,8 @@ APK stays small. The manifest format and verifier live in
 |---|---|---|
 | `libgl4es_114.so` | OpenGL to OpenGL ES renderer (default) | `scripts/build-gl4es.sh` |
 | `liblwjgl.so`, `liblwjgl_opengl.so`, `liblwjgl_stb.so` | LWJGL natives | `scripts/build-lwjgl.sh` |
-| `libopenal.so` | Sound | Phase 3 |
-| `libfreetype.so` | Fonts | Phase 3 |
+| `libopenal.so` | Sound | `scripts/build-openal-freetype.sh` |
+| `libfreetype.so` | Fonts | `scripts/build-openal-freetype.sh` |
 
 GLFW has no native library on Android; window and input are our
 own stub jar plus bridge callbacks. Zink/OSMesa is an optional
@@ -42,8 +42,10 @@ static libffi, NDK clang compile, FFI ABI compat header, WGL
 excluded). Needs ant and JDK 8 (`JAVA8_HOME`) plus the NDK.
 Local proof on 2026-12-21: `liblwjgl.so` 373 KB unstripped with
 1,028 JNI symbols, `liblwjgl_opengl.so` 533 KB with 2,228 JNI
-symbols, `liblwjgl_stb.so` 352 KB, all arm64 ELF. OpenAL Soft and
-FreeType builds are still pending; device load test is pending.
+symbols, `liblwjgl_stb.so` 352 KB, all arm64 ELF. OpenAL Soft 1.24.3 (OpenSL backend, 1.6 MB stripped) and
+FreeType 2.13.3 (755 KB stripped) also built locally on
+2026-12-21 via `scripts/build-openal-freetype.sh`; device load
+test is pending.
 
 ## CI step (paste into `.github/workflows/android.yml`)
 

@@ -46,3 +46,13 @@ are downloaded from Mojang with the player's own account.
   `LICENSE-lwjgl.txt` beside the libraries.
 - Source: https://github.com/LWJGL/lwjgl3 and
   https://github.com/libffi/libffi
+
+## OpenAL Soft + FreeType (native pack, downloaded pack)
+
+- What: OpenAL Soft 1.24.3 (`libopenal.so`, OpenSL backend) and
+  FreeType 2.13.3 (`libfreetype.so`), built from upstream tags by
+  `scripts/build-openal-freetype.sh` with the Android NDK.
+- License: OpenAL Soft LGPL-2.0, FreeType License (FTL). The pack
+  ships `LICENSE-openal.txt` and `LICENSE-freetype.txt`.
+- Source: https://github.com/kcat/openal-soft and
+  https://github.com/freetype/freetype
