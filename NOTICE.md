@@ -35,3 +35,14 @@ are downloaded from Mojang with the player's own account.
 - License: MIT. The pack ships `LICENSE-gl4es.txt` beside the
   library.
 - Source: https://github.com/ptitSeb/gl4es
+
+## LWJGL + libffi (native pack, downloaded pack)
+
+- What: LWJGL 3.3.3 natives (core, OpenGL, stb) built from
+  upstream source at pinned commit
+  `f0ec1437a6149dae00eaa27c47268e5e4efb129f` with our Android
+  patches in `scripts/build-lwjgl.sh`; libffi 3.4.6 static.
+- License: LWJGL BSD 3-Clause, libffi MIT. The pack ships
+  `LICENSE-lwjgl.txt` beside the libraries.
+- Source: https://github.com/LWJGL/lwjgl3 and
+  https://github.com/libffi/libffi

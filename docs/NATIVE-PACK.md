@@ -10,7 +10,7 @@ APK stays small. The manifest format and verifier live in
 | Library | Job | Built by |
 |---|---|---|
 | `libgl4es_114.so` | OpenGL to OpenGL ES renderer (default) | `scripts/build-gl4es.sh` |
-| `liblwjgl.so`, `liblwjgl_opengl.so`, `liblwjgl_stb.so` | LWJGL natives | Phase 3 |
+| `liblwjgl.so`, `liblwjgl_opengl.so`, `liblwjgl_stb.so` | LWJGL natives | `scripts/build-lwjgl.sh` |
 | `libopenal.so` | Sound | Phase 3 |
 | `libfreetype.so` | Fonts | Phase 3 |
 
@@ -33,6 +33,17 @@ fragment JSON with size and SHA-256. Local proof on 2026-12-21:
 arm64 ELF, 1,413,840 bytes stripped, about 1,223 exported `gl*`
 symbols, needs only `libm`/`libdl`/`libc`. Device load test is
 still pending.
+
+## Building LWJGL natives
+
+Upstream LWJGL 3.3.3 has no Android build; `scripts/build-lwjgl.sh`
+is our patch set on pinned upstream source (binding selection,
+static libffi, NDK clang compile, FFI ABI compat header, WGL
+excluded). Needs ant and JDK 8 (`JAVA8_HOME`) plus the NDK.
+Local proof on 2026-12-21: `liblwjgl.so` 373 KB unstripped with
+1,028 JNI symbols, `liblwjgl_opengl.so` 533 KB with 2,228 JNI
+symbols, `liblwjgl_stb.so` 352 KB, all arm64 ELF. OpenAL Soft and
+FreeType builds are still pending; device load test is pending.
 
 ## CI step (paste into `.github/workflows/android.yml`)
 
