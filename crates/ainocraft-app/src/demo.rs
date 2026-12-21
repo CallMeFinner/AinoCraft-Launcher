@@ -72,16 +72,20 @@ pub(crate) fn missing_native_libs(
     renderer: RendererBackend,
 ) -> Vec<&'static str> {
     let layout = InstanceLayout::new(files_dir, version_id);
-    let required = [
-        "liblwjgl.so",
-        "libglfw.so",
-        "libopenal.so",
-        renderer.opengl_libname(),
-    ];
-    required
+    let mut missing: Vec<&'static str> = ["liblwjgl.so", "libglfw.so", "libopenal.so"]
         .into_iter()
         .filter(|name| !layout.natives_dir.join(name).is_file())
-        .collect()
+        .collect();
+    // A missing Zink library is not blocking when the GL4ES
+    // fallback library is present; report the primary name only
+    // when no renderer in the load order can run.
+    let renderer_ready = renderer
+        .select_available(|name| layout.natives_dir.join(name).is_file())
+        .is_some();
+    if !renderer_ready {
+        missing.push(renderer.opengl_libname());
+    }
+    missing
 }
 
 pub(crate) struct DemoState {

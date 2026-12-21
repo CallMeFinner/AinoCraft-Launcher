@@ -495,6 +495,16 @@ fn run_minecraft_launch(
         return;
     }
 
+    // Degrade to the fallback renderer when the chosen one's
+    // library is absent, instead of failing the launch.
+    let renderer = renderer
+        .select_available(|name| layout.natives_dir.join(name).is_file())
+        .unwrap_or_else(|| renderer.resolved());
+    report(format!("Renderer: {}", renderer.label()));
+    for (key, value) in renderer.env_vars() {
+        std::env::set_var(key, value);
+    }
+
     let install = match ainocraft_runtime::ensure_runtime(files_dir, &mut report) {
         Ok(install) => install,
         Err(error) => {

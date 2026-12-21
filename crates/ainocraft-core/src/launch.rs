@@ -35,6 +35,60 @@ impl RendererBackend {
             RendererBackend::Zink => "libOSMesa.so",
         }
     }
+
+    /// Concrete backend behind a user choice. `Auto` resolves to
+    /// GL4ES until device probing has FPS data to pick better.
+    pub fn resolved(self) -> RendererBackend {
+        match self {
+            RendererBackend::Auto => RendererBackend::Gl4es,
+            other => other,
+        }
+    }
+
+    /// Safer backend to retry with when this one cannot load.
+    /// GL4ES is the floor: it has no fallback of its own.
+    pub fn fallback(self) -> Option<RendererBackend> {
+        match self.resolved() {
+            RendererBackend::Zink => Some(RendererBackend::Gl4es),
+            _ => None,
+        }
+    }
+
+    /// Renderer libraries to try, best first, ending at the floor.
+    pub fn load_order(self) -> Vec<&'static str> {
+        let mut order = vec![self.opengl_libname()];
+        if let Some(fallback) = self.fallback() {
+            order.push(fallback.opengl_libname());
+        }
+        order
+    }
+
+    /// Pick the first backend in the load order whose library is
+    /// present, so a missing Zink library degrades to GL4ES
+    /// instead of blocking the launch.
+    pub fn select_available(self, is_present: impl Fn(&str) -> bool) -> Option<RendererBackend> {
+        let primary = self.resolved();
+        if is_present(primary.opengl_libname()) {
+            return Some(primary);
+        }
+        match primary.fallback() {
+            Some(fallback) if is_present(fallback.opengl_libname()) => Some(fallback),
+            _ => None,
+        }
+    }
+
+    /// Environment the native graphics stack reads at load time.
+    /// Names are AinoCraft's own; values follow what GL4ES and
+    /// Mesa/Zink document for their loaders.
+    pub fn env_vars(self) -> Vec<(&'static str, &'static str)> {
+        match self.resolved() {
+            RendererBackend::Zink => vec![
+                ("AINOCRAFT_RENDERER", "zink"),
+                ("MESA_LOADER_DRIVER_OVERRIDE", "zink"),
+            ],
+            _ => vec![("AINOCRAFT_RENDERER", "gl4es"), ("LIBGL_ES", "2")],
+        }
+    }
 }
 
 /// Mode passed from the launcher process to the `:game` process via
@@ -322,6 +376,57 @@ mod tests {
             cmd.game_args,
             vec!["--username", "Player", "--version", "1.16.5"]
         );
+    }
+
+    #[test]
+    fn zink_falls_back_to_gl4es() {
+        assert_eq!(
+            RendererBackend::Zink.fallback(),
+            Some(RendererBackend::Gl4es)
+        );
+        assert_eq!(RendererBackend::Gl4es.fallback(), None);
+        assert_eq!(RendererBackend::Auto.fallback(), None);
+        assert_eq!(
+            RendererBackend::Zink.load_order(),
+            vec!["libOSMesa.so", "libgl4es_114.so"]
+        );
+        assert_eq!(RendererBackend::Auto.load_order(), vec!["libgl4es_114.so"]);
+    }
+
+    #[test]
+    fn select_available_degrades_when_zink_library_missing() {
+        let only_gl4es = |name: &str| name == "libgl4es_114.so";
+        assert_eq!(
+            RendererBackend::Zink.select_available(only_gl4es),
+            Some(RendererBackend::Gl4es)
+        );
+        assert_eq!(
+            RendererBackend::Zink.select_available(|_| true),
+            Some(RendererBackend::Zink)
+        );
+        assert_eq!(RendererBackend::Zink.select_available(|_| false), None);
+        assert_eq!(
+            RendererBackend::Auto.select_available(only_gl4es),
+            Some(RendererBackend::Gl4es)
+        );
+    }
+
+    #[test]
+    fn renderer_env_vars_name_ainocraft() {
+        for backend in [
+            RendererBackend::Auto,
+            RendererBackend::Gl4es,
+            RendererBackend::Zink,
+        ] {
+            let vars = backend.env_vars();
+            assert!(vars.iter().any(|(key, _)| *key == "AINOCRAFT_RENDERER"));
+        }
+        assert!(RendererBackend::Zink
+            .env_vars()
+            .contains(&("MESA_LOADER_DRIVER_OVERRIDE", "zink")));
+        assert!(RendererBackend::Gl4es
+            .env_vars()
+            .contains(&("LIBGL_ES", "2")));
     }
 
     #[test]
