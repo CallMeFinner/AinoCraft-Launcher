@@ -1,0 +1,55 @@
+# Native pack
+
+The native libraries Minecraft needs ship as a downloadable,
+SHA-256-pinned pack, the same pattern as the Java runtime, so the
+APK stays small. The manifest format and verifier live in
+`crates/ainocraft-core/src/native_pack.rs`.
+
+## Pieces
+
+| Library | Job | Built by |
+|---|---|---|
+| `libgl4es_114.so` | OpenGL to OpenGL ES renderer (default) | `scripts/build-gl4es.sh` |
+| `liblwjgl.so`, `liblwjgl_opengl.so`, `liblwjgl_stb.so` | LWJGL natives | Phase 3 |
+| `libopenal.so` | Sound | Phase 3 |
+| `libfreetype.so` | Fonts | Phase 3 |
+
+GLFW has no native library on Android; window and input are our
+own stub jar plus bridge callbacks. Zink/OSMesa is an optional
+second pack later, with GL4ES as the fallback.
+
+## Building GL4ES
+
+Needs git, cmake, make, and `ANDROID_NDK_HOME` pointing at NDK
+r27 (the same NDK version CI installs):
+
+```sh
+ANDROID_NDK_HOME=/path/to/android-ndk-r27c bash scripts/build-gl4es.sh
+```
+
+Output lands in `build/native-pack/arm64-v8a/`:
+`libgl4es_114.so`, its `LICENSE-gl4es.txt`, and a manifest
+fragment JSON with size and SHA-256. Local proof on 2026-12-21:
+arm64 ELF, 1,413,840 bytes stripped, about 1,223 exported `gl*`
+symbols, needs only `libm`/`libdl`/`libc`. Device load test is
+still pending.
+
+## CI step (paste into `.github/workflows/android.yml`)
+
+The GitHub connection cannot edit workflow files, so this step is
+pasted by the repo owner into the APK job after the NDK setup
+step. It builds GL4ES and uploads the pack piece as an artifact:
+
+```yaml
+      - name: Build GL4ES native pack piece
+        run: bash scripts/build-gl4es.sh
+
+      - name: Upload native pack piece
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-pack-arm64-v8a
+          path: build/native-pack/arm64-v8a/
+```
+
+`ANDROID_NDK_HOME` is already exported by the existing NDK setup
+step in the workflow.

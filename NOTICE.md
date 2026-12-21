@@ -25,3 +25,13 @@ first run or bundled later, with their own licenses kept intact.
 
 Minecraft itself is never distributed by this project; game files
 are downloaded from Mojang with the player's own account.
+
+## GL4ES (native pack renderer, downloaded pack)
+
+- What: GL4ES OpenGL-to-OpenGL-ES translation library, built from
+  upstream source at pinned commit
+  `afa2a3466a91b6e84c284e95e7586107c4cbd869` by
+  `scripts/build-gl4es.sh` with the Android NDK.
+- License: MIT. The pack ships `LICENSE-gl4es.txt` beside the
+  library.
+- Source: https://github.com/ptitSeb/gl4es
