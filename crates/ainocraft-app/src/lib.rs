@@ -17,6 +17,7 @@ mod android_log;
 mod app;
 mod bridge;
 mod demo;
+mod egl_bridge;
 mod gpu;
 
 use winit::event_loop::{ControlFlow, EventLoop};

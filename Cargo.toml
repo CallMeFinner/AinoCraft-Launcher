@@ -31,6 +31,7 @@ winit = { version = "0.30.13", features = ["android-native-activity"] }
 egui = { version = "0.38.1", features = ["default_fonts"] }
 egui-wgpu = "0.38.1"
 egui-winit = { version = "0.38.1", features = ["android-native-activity"] }
+raw-window-handle = "0.6"
 pollster = "1.0"
 log = "0.4"
 jni = "0.21"

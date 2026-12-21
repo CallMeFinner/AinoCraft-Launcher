@@ -26,6 +26,7 @@ use ainocraft_core::{
 
 use crate::bridge;
 use crate::demo::{missing_native_libs, DemoState, Tab};
+use crate::egl_bridge;
 use crate::gpu::{Gpu, CLEAR_COLOR};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -505,6 +506,22 @@ fn run_minecraft_launch(
         std::env::set_var(key, value);
     }
 
+    match ainocraft_runtime::ensure_native_pack(files_dir, &mut report) {
+        Ok(pack) => report(format!(
+            "Native pack v{} at {}",
+            pack.pack_version,
+            pack.natives_dir.display()
+        )),
+        Err(error) => report(format!("Native pack: {error}")),
+    }
+    match egl_bridge::init_egl() {
+        Ok(info) => report(info),
+        Err(error) => {
+            report(format!("BLOCKED: surface/EGL bridge: {error}"));
+            return;
+        }
+    }
+
     let install = match ainocraft_runtime::ensure_runtime(files_dir, &mut report) {
         Ok(install) => install,
         Err(error) => {
@@ -561,6 +578,22 @@ fn run_phase0a_proof(files_dir: &PathBuf, status: &StatusLog) {
 
     report("Phase 0a proof started in :game process".to_string());
 
+    match ainocraft_runtime::ensure_native_pack(files_dir, &mut report) {
+        Ok(pack) => report(format!(
+            "Native pack v{} at {}",
+            pack.pack_version,
+            pack.natives_dir.display()
+        )),
+        Err(error) => report(format!("Native pack: {error}")),
+    }
+    match egl_bridge::init_egl() {
+        Ok(info) => report(info),
+        Err(error) => {
+            report(format!("BLOCKED: surface/EGL bridge: {error}"));
+            return;
+        }
+    }
+
     let install = match ainocraft_runtime::ensure_runtime(files_dir, &mut report) {
         Ok(install) => install,
         Err(error) => {
@@ -612,6 +645,25 @@ fn run_phase0a_proof(files_dir: &PathBuf, status: &StatusLog) {
     }
 }
 
+/// ANativeWindow pointer for the EGL bridge (Android only).
+fn native_window_ptr(window: &Window) -> usize {
+    #[cfg(target_os = "android")]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        if let Ok(handle) = window.window_handle() {
+            if let RawWindowHandle::AndroidNdk(handle) = handle.as_raw() {
+                return handle.a_native_window.as_ptr() as usize;
+            }
+        }
+        0
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = window;
+        0
+    }
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none() {
@@ -630,6 +682,10 @@ impl ApplicationHandler for App {
             ));
             self.window = Some(window);
         }
+        if let Some(window) = &self.window {
+            let size = window.inner_size();
+            egl_bridge::set_native_window(native_window_ptr(window), size.width, size.height);
+        }
         if self.gpu.is_none() {
             if let Some(window) = self.window.clone() {
                 self.gpu = Gpu::new(window);
@@ -641,6 +697,7 @@ impl ApplicationHandler for App {
     }
 
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        egl_bridge::shutdown();
         // Android can take the surface away; drop GPU state and
         // recreate it on resume.
         self.gpu = None;

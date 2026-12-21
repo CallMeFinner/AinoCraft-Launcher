@@ -21,6 +21,8 @@ egui.workspace = true
 egui-wgpu.workspace = true
 egui-winit.workspace = true
 pollster.workspace = true
+libloading.workspace = true
+raw-window-handle.workspace = true
 log.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]

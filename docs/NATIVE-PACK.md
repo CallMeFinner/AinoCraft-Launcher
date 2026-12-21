@@ -64,6 +64,19 @@ verified install, otherwise downloads (checksum-pinned),
 extracts, and verifies every file against the manifest. Until
 the pin is filled it fails with a clear "not published" error.
 
+## Surface/EGL bridge
+
+`crates/ainocraft-app/src/egl_bridge.rs`: takes the winit
+window's ANativeWindow, dlopens libEGL.so, creates GLES2
+context + window surface, makes it current on the game thread
+before JVM start, and exports the JNI swap entry the GLFW stub
+calls (`Bridge.nativeSwapBuffers`, library path from
+`-Dainocraft.bridgeLib`). Launch flow reports pack status, then
+EGL status, and blocks with a clear message if no surface.
+Android target compile-checked locally; device triangle test
+pending. Known gap: checker wgpu UI still owns the surface
+until launch; hand-off ordering needs the device test.
+
 ## CI step (paste into `.github/workflows/android.yml`)
 
 The GitHub connection cannot edit workflow files, so this step is

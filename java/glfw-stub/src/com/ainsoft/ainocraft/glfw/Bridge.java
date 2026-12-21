@@ -22,6 +22,18 @@ public final class Bridge {
     public static volatile String clipboard = "";
     public static volatile long frameCount = 0;
 
+    static {
+        String lib = System.getProperty("ainocraft.bridgeLib");
+        if (lib != null && !lib.isEmpty()) {
+            try {
+                System.load(lib);
+            } catch (Throwable ignored) {
+                // Swap stays a counted no-op until the bridge
+                // library is present; launch code reports it.
+            }
+        }
+    }
+
     private Bridge() {
     }
 
